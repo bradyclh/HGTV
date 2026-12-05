@@ -9,6 +9,7 @@ import com.hgtv.star.core.FailureInfo
 import com.hgtv.star.core.PlaybackFailure
 import com.hgtv.star.core.RankBoard
 import com.hgtv.star.core.Series
+import com.hgtv.star.core.ThemePalette
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import org.json.JSONArray
@@ -335,7 +336,9 @@ private val staticTypes=mapOf("html" to "text/html; charset=utf-8","js" to "text
 private fun serveStatic(exchange: HttpExchange) = exchange.use {
     val path=exchange.requestURI.path.let { if(it=="/" || it.isEmpty()) "/index.html" else it }
     val name=path.removePrefix("/")
-    val bytes=if(name.matches(Regex("[A-Za-z0-9_-]+\\.[a-z]+"))) Api::class.java.getResourceAsStream("/web/$name")?.use { it.readBytes() } else null
+    // theme.css 不是檔案：由 core 的色票產生，與電視同一套配色（HGTV_THEME 可指定主題，預設影院黑金）。
+    val bytes=if(name=="theme.css") ThemePalette.of(System.getenv("HGTV_THEME")).cssVariables().toByteArray()
+        else if(name.matches(Regex("[A-Za-z0-9_-]+\\.[a-z]+"))) Api::class.java.getResourceAsStream("/web/$name")?.use { it.readBytes() } else null
     if(bytes==null) { sendJson(exchange,404,JSONObject().put("error","找不到頁面")); return@use }
     exchange.responseHeaders["Content-Type"]=staticTypes[name.substringAfterLast('.')] ?: "application/octet-stream"
     exchange.responseHeaders["Cache-Control"]="no-cache"
