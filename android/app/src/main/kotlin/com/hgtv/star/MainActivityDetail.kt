@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hgtv.star
 
+import com.hgtv.star.player.watchedBefore
 import android.app.Activity
 import android.os.Bundle
 import android.os.Handler
@@ -277,7 +278,8 @@ internal fun MainActivity.showDetail(focusEpisode: Boolean, focusTarget: View?=n
         // 标题行、集数行、单元格尺寸与播放器弹窗一致，翻页也是同一套四向逻辑。
         // 第一页第一行按上时网格没有上一页可翻，EpisodeGrid.turn() 返回 false 把按键交回焦点系统，
         // 焦点因此仍然能回到上面的「继续观看 / 收藏 / 完整简介」这一行（详情页不留页头，上面只有这一行）。
-        val episodes=EpisodeGrid(this,data.episodes.size,episodeIndex,player=false,
+        val episodes=EpisodeGrid(this,data.episodes.size,episodeIndex,
+            watchedBefore(data.episodes,progress?.episodeId,progress?.completed==true,library.watched(data.series.id)),player=false,
             { index -> playEpisode(index,if(progress?.episodeId==data.episodes[index] && !progress.completed) progress.position else 0) })
         // 简介页的选集不套背板：它就是页面里的一块内容，底板会读成「一个可以按进去的大盒子」。
         // 播放界面里同一份网格仍然用浮层渐变（播放界面不套新拟态，见 EpisodeGrid 的注释）。

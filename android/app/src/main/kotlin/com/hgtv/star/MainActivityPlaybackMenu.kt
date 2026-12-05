@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hgtv.star
 
+import com.hgtv.star.player.watchedBefore
 import android.app.Activity
 import android.os.Bundle
 import android.os.Handler
@@ -180,7 +181,9 @@ internal fun MainActivity.showEpisodePanel(anchor: View) {
     playbackTopBar?.visibility=View.VISIBLE
     // 面板内容与简介页共用同一个 EpisodeGrid，只有宿主不同（贴底弹窗 / 页面末尾），
     // 翻页方式一致：左右到行两端、上下到第一行 / 最后一行到边缘翻页。
-    val grid=EpisodeGrid(this,data.episodes.size,episodeIndex,player=true,
+    val resume=library.progress(data.series.id)
+    val grid=EpisodeGrid(this,data.episodes.size,episodeIndex,
+        watchedBefore(data.episodes,resume?.episodeId,resume?.completed==true,library.watched(data.series.id)),player=true,
         { selected ->
             if(selected==episodeIndex) episodePanel?.dismiss()
             else { episodePanel?.dismiss(); playEpisode(selected) }

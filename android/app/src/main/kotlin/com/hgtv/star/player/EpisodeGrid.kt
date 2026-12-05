@@ -40,6 +40,8 @@ internal class EpisodeGrid(
     context: Context,
     private val count: Int,
     private val current: Int,
+    /** 下标小于它的集都已看过，单元格右上角打勾（见 [watchedBefore]）。 */
+    private val watchedBefore: Int = 0,
     /** true：宿主是播放界面（压在视频上，文字固定暖白）；false：简介页（跟主题走）。 */
     private val player: Boolean,
     private val select: (Int) -> Unit
@@ -167,8 +169,13 @@ internal class EpisodeGrid(
         (group * 20 until minOf((group + 1) * 20, count)).toList().chunked(10).forEach { indexes ->
             val line = context.tvRow().apply { setPadding(0, dp(TvStyle.GAP_TIGHT), 0, 0) }
             indexes.forEach { index ->
-                val cell = EpisodeCell(context, "${index + 1}", index == current) { select(index) }
-                cell.contentDescription = "第 ${index + 1} 集" + if (index == current) "，当前播放" else ""
+                val watched = index < watchedBefore && index != current
+                val cell = EpisodeCell(context, "${index + 1}", index == current, watched) { select(index) }
+                cell.contentDescription = "第 ${index + 1} 集" + when {
+                    index == current -> "，当前播放"
+                    watched -> "，已看过"
+                    else -> ""
+                }
                 line.addView(
                     cell,
                     LinearLayout.LayoutParams(0, dp(TvStyle.BUTTON_NORMAL + 2 * TvStyle.SOFT_BAND)).apply {
@@ -201,4 +208,17 @@ internal class EpisodeGrid(
         range.text = "第 ${group * 20 + 1}—${minOf((group + 1) * 20, count)} 集"
         focusCurrent()
     }
+}
+
+/**
+ * 选集网格里「已看过」的边界：下标小于返回值的集打勾。
+ *
+ * 本机只记每部剧的**一个**续播点（[WatchProgress]），因此按「续播点之前都看过」推算：
+ * 整部标记看完 → 全部；续播那一集已看完 → 含那一集；否则不含。续播点不在集列表里（换过源）→ 不打勾。
+ */
+internal fun watchedBefore(episodes: List<String>, episodeId: String?, completed: Boolean, seriesWatched: Boolean): Int {
+    if (seriesWatched) return episodes.size
+    val index = episodes.indexOf(episodeId ?: return 0)
+    if (index < 0) return 0
+    return if (completed) index + 1 else index
 }

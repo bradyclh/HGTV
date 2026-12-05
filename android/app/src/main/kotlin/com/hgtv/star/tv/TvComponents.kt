@@ -700,9 +700,16 @@ internal class EpisodeCell(
     context: Context,
     label: String,
     private val current: Boolean,
+    /** 看过的集：右上角画一个强调色小勾（当前集已经有亮面板，不再加勾）。 */
+    private val watched: Boolean = false,
     action: () -> Unit
 ) : TextView(context) {
     private val dp = { value: Number -> context.tvDp(value) }
+    private val checkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+    }
+    private val checkPath = android.graphics.Path()
+    private var lit = false
 
     init {
         text = label
@@ -721,7 +728,25 @@ internal class EpisodeCell(
         }
     }
 
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (!watched || current) return
+        // 勾画在柔光带内侧的右上角：12dp 见方、2dp 线宽，焦点亮面上换成深色，避免金色压在浅底上看不清。
+        val band = dp(TvStyle.SOFT_BAND).toFloat()
+        val size = dp(12).toFloat()
+        val right = width - band - dp(8)
+        val top = band + dp(6)
+        checkPaint.strokeWidth = dp(2).toFloat()
+        checkPaint.color = if (lit) TvStyle.onLit else TvStyle.accent
+        checkPath.reset()
+        checkPath.moveTo(right - size, top + size * 0.55f)
+        checkPath.lineTo(right - size * 0.6f, top + size * 0.95f)
+        checkPath.lineTo(right, top + size * 0.15f)
+        canvas.drawPath(checkPath, checkPaint)
+    }
+
     private fun paint(focused: Boolean) {
+        lit = focused
         val radius = TvStyle.RADIUS_CARD
         setTextColor(
             when {
