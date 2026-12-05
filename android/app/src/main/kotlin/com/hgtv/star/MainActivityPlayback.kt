@@ -104,7 +104,7 @@ internal fun MainActivity.maybePrefetch() {
         var remote: RemoteVideo?=null
         try {
             // 与 [playEpisode] 同一道门槛：预取也是取播放地址，同样按注册设备来。
-            if(!library.deviceRegistered()) { registerDeviceOnce(); source.inheritDevice(repository) }
+            if(!library.device.registered) { registerDeviceOnce(); source.inheritDevice(repository) }
             val prepared=scope.run {
                 RemoteVideo(http,source.stream(id,quality)).also { remote=it; it.warm() }
             }

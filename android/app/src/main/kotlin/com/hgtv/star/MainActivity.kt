@@ -190,8 +190,6 @@ class MainActivity: Activity() {
     internal var accountToken=0
     /** 设备注册是否在途：避免每次进前台都重复注册（见 [ensureDeviceRegistered]）。 */
     internal var deviceRegistering=false
-    /** 注册的互斥锁：启动时那次异步注册与播放前那一次同步注册可能同时进来，只发一次请求。 */
-    internal val deviceRegisterLock=Any()
     internal var catalogHint: String?=null
     internal var catalogHintView: TextView?=null
     internal val hideHint=Runnable { catalogHint=null; catalogHintView?.visibility=View.GONE }

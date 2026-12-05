@@ -173,19 +173,9 @@ internal fun MainActivity.loadAccount(force: Boolean=false) {
  * 因此这里只把凭据交给仓库，首页重建时自然带上账号里的条目。
  */
 internal fun MainActivity.applyAccount() {
-    // 设备身份：只有平台注册下发的那一对（`deviceIdentity()` 没注册过时是空表，不再自己编随机值）。
-    // 随后异步补一次注册（匿名）：拿到之后搜索与播放都走这同一份身份。
-    repository.registerProfile=library.deviceProfile()
-    repository.deviceIdentity=library.deviceIdentity()
-    repository.deviceEgdi=library.deviceEgdi()
-    // 播放身份被平台挡掉时，仓库会换一台新注册的匿名设备：新身份、新档案与 klink_egdi 都要落盘，
-    // 否则下次启动又用回被挡的那台。预取用的临时仓库不挂这个回调，所以只有这里会换。
-    // 旧版本存下的身份没有 egdi，首次播放前仓库也会经由这个回调补注册一次。
-    repository.onIdentityRotated={ registered,profile ->
-        library.saveDeviceIdentity(registered.deviceId,registered.installId)
-        library.saveDeviceEgdi(registered.egdi)
-        library.saveDeviceProfile(profile)
-    }
+    // 设备身份：档案、注册过的那一对、egdi 与「被挡时换身份」的回调，规则都在 core 的 DeviceSession
+    // （与网页版共用）。预取用的临时仓库不 attach，所以只有这里会换身份。
+    library.device.attach(repository)
     repository.credentials=library.account().takeIf { it.configured }
     ensureDeviceRegistered()
     accountData=null; accountError=null
@@ -201,7 +191,7 @@ internal fun MainActivity.applyAccount() {
  * 失败不弹窗——搜索会退回官网搜索、播放会报「暂不可用」，下次启动再试。
  */
 internal fun MainActivity.ensureDeviceRegistered() {
-    if(library.deviceRegistered()) return
+    if(library.device.registered) return
     if(deviceRegistering) return
     deviceRegistering=true
     // 用 io 池直接跑，**不走 [work]**：那个入口会 cancelWork()，把在途的页面请求一起掐掉。
@@ -210,10 +200,8 @@ internal fun MainActivity.ensureDeviceRegistered() {
         main.post {
             deviceRegistering=false
             if(!registered || isDestroyed) return@post
-            // 注册成功后把身份重新交给仓库，并重新拉一次首页——
+            // 注册成功后（DeviceSession 已把身份交给仓库）重新拉一次首页——
             // 首屏很可能已经用「没注册」的身份请求过了（App 搜索会空响应）。
-            repository.deviceIdentity=library.deviceIdentity()
-            repository.deviceEgdi=library.deviceEgdi()
             if(foreground && screen=="home") showCatalog(load=true)
         }
     }
@@ -226,14 +214,4 @@ internal fun MainActivity.ensureDeviceRegistered() {
  * 启动时异步调一次（[ensureDeviceRegistered]），播放取地址之前再同步兜一次
  * （见 [playEpisode] 的取地址那一段与 [maybePrefetch]）。
  */
-internal fun MainActivity.registerDeviceOnce(): Boolean {
-    synchronized(deviceRegisterLock) {
-        if(library.deviceRegistered()) return true
-        val registered=runCatching { repository.registerDevice() }.getOrNull() ?: return false
-        library.saveDeviceIdentity(registered.deviceId,registered.installId)
-        library.saveDeviceEgdi(registered.egdi)
-        repository.deviceIdentity=library.deviceIdentity()
-        repository.deviceEgdi=library.deviceEgdi()
-        return true
-    }
-}
+internal fun MainActivity.registerDeviceOnce(): Boolean = library.device.ensureRegistered(repository)

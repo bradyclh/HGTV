@@ -24,8 +24,6 @@ class Library(context: Context) {
          * 不设上限就会随 Activity 重建次数一直增长（每条队列还带着自己的线程与待写快照）。
          */
         const val RETIRED_LIMIT = 4
-        /** 平台侧的 `device_id` / `install_id` 形状：15–19 位十进制数字。 */
-        val DEVICE_NUMBER = Regex("[0-9]{15,19}")
     }
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
@@ -179,67 +177,17 @@ class Library(context: Context) {
         get() = sessionPrefs.getString("x-tt-token", "").orEmpty()
         set(value) { sessionPrefs.edit().putString("x-tt-token", value.trim()).apply() }
     /**
-     * 本机设备身份：`device_id` 与 `iid`。
-     *
-     * 只有一个来源：**平台注册结果**（`registered-device-id` / `registered-install-id`）。
-     *
-     * 内容接口（搜索、播放、弹幕）认的是「服务端注册过的 `device_id` + `install_id` 这一对」，
-     * 随手编的数字拿不到数据，因此本机不再自己生成随机身份——播放也用注册下发的那一对。
-     * 返回空表示这台设备还没注册过：调用方先注册（`MainActivity.ensureDeviceRegistered`，
-     * 播放前另有一次同步补注册），注册成功后 [saveDeviceIdentity] 落盘，这里就能给出来。
+     * 本机设备身份。注册、轮换、交给仓库的规则都在 core 的 [DeviceSession]（与网页版共用）；
+     * 这里只提供「存在哪」：`native-session-v1` 里沿用旧版本的键名，升级后不会丢掉已注册的身份。
      */
-    fun deviceIdentity(): Map<String,String> {
-        val registered=sessionPrefs.getString("registered-device-id","").orEmpty()
-        val registeredInstall=sessionPrefs.getString("registered-install-id","").orEmpty()
-        if(registered.matches(DEVICE_NUMBER) && registeredInstall.matches(DEVICE_NUMBER))
-            return mapOf("device_id" to registered,"iid" to registeredInstall)
-        return emptyMap()
-    }
-    /** 是否**真**在平台注册过（只有注册过搜索才可能出数据）。 */
-    fun deviceRegistered(): Boolean =
-        sessionPrefs.getString("registered-device-id","").orEmpty().matches(DEVICE_NUMBER) &&
-            sessionPrefs.getString("registered-install-id","").orEmpty().matches(DEVICE_NUMBER)
-    /** 落盘注册结果；传空表示清除（下次启动重新注册）。 */
-    fun saveDeviceIdentity(deviceId: String, installId: String) {
-        if(deviceId.isBlank() || installId.isBlank()) {
-            sessionPrefs.edit().remove("registered-device-id").remove("registered-install-id").apply(); return
-        }
-        sessionPrefs.edit().putString("registered-device-id",deviceId).putString("registered-install-id",installId).apply()
-    }
-    /** 注册下发的 `klink_egdi`（v5 播放请求要带）；旧版本存下的身份没有，读出来是空字符串。 */
-    fun deviceEgdi(): String = sessionPrefs.getString("registered-egdi","").orEmpty()
-    fun saveDeviceEgdi(egdi: String) {
-        sessionPrefs.edit().putString("registered-egdi",egdi).apply()
-    }
-    /**
-     * 注册用的设备档案：机型 / 系统 / `cdid` / `openudid` …（**不含** `device_id` / `iid`）。
-     *
-     * 与 [accountDevice] 的区别：那份是「导入凭据时带进来的真机档案」，这份是本机自己生成、
-     * 随注册请求发出去的档案。两者都不含登录态，都可以进备份。
-     */
-    fun deviceProfile(): Map<String,String> {
-        val stored=sessionPrefs.getString("device-profile","").orEmpty()
-        if(stored.isNotBlank()) runCatching {
-            val json=org.json.JSONObject(stored)
-            val map=buildMap { for(key in json.keys()) json.optString(key).takeIf { it.isNotBlank() }?.let { put(key,it) } }
-            if(map["cdid"].orEmpty().isNotBlank() && map["openudid"].orEmpty().isNotBlank()) return map
-        }
-        val fresh=linkedMapOf(
-            "cdid" to java.util.UUID.randomUUID().toString(),
-            "openudid" to "%016x".format(kotlin.random.Random.nextLong()),
+    val device: DeviceSession by lazy {
+        DeviceSession(PrefsDeviceStorage(sessionPrefs), linkedMapOf(
             "device_type" to android.os.Build.MODEL.orEmpty().ifBlank { "AOSP on Intel Platform" },
             "device_brand" to android.os.Build.BRAND.orEmpty().ifBlank { "SAMSUNG" },
             "os_version" to android.os.Build.VERSION.RELEASE.orEmpty().ifBlank { "12" },
             "os_api" to android.os.Build.VERSION.SDK_INT.toString(),
-            "rom_version" to (android.os.Build.DISPLAY.orEmpty().ifBlank { "W528JS release-keys" })
-        )
-        saveDeviceProfile(fresh)
-        return fresh
-    }
-    /** 落盘注册档案；播放身份轮换（`ContentRepository.onIdentityRotated`）换了新 `cdid` / `openudid` 时也走这里。 */
-    fun saveDeviceProfile(profile: Map<String,String>) {
-        val json=org.json.JSONObject(); profile.forEach { (key,value) -> json.put(key,value) }
-        sessionPrefs.edit().putString("device-profile",json.toString()).apply()
+            "rom_version" to android.os.Build.DISPLAY.orEmpty().ifBlank { "W528JS release-keys" }
+        ))
     }
     /**
      * 账号参数（个人信息页导入的整套登录态）。

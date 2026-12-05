@@ -37,8 +37,9 @@ fun main(args: Array<String>) {
     val dataDir=File(option("--data-dir") ?: (System.getProperty("user.home")+"/.hgtv-web"))
     val repository=ContentRepository()
     repository.sessionToken=(option("--token") ?: System.getenv("HGTV_TOKEN"))?.takeIf { it.isNotBlank() }
-    val device=DeviceStore(File(dataDir,"device.json"))
-    println(if(device.apply(repository)) "裝置身分已就緒" else "裝置註冊失敗：搜尋與播放可能不可用，播放時會再試一次")
+    val device=DeviceStore.session(File(dataDir,"device.json"))
+    device.attach(repository)
+    println(if(device.ensureRegistered(repository)) "裝置身分已就緒" else "裝置註冊失敗：搜尋與播放可能不可用，播放時會再試一次")
     // Cloudflare Access（見 docs/CLOUDFLARE.md）：給了團隊名與 AUD tag，經過 Cloudflare 進來的請求才放行登入者；
     // 沒給時，任何經過 Cloudflare 的請求一律拒絕，避免 Tunnel 忘了套 Access 時整站裸露在外。
     val team=(option("--access-team") ?: System.getenv("HGTV_ACCESS_TEAM"))?.takeIf { it.isNotBlank() }
@@ -87,7 +88,7 @@ private class Gate(private val auth: AccessAuth?) {
         header?.split(';')?.map { it.trim() }?.firstOrNull { it.startsWith("$name=") }?.substringAfter('=')
 }
 
-private class Api(private val repository: ContentRepository, private val device: DeviceStore, private val library: UserLibrary) {
+private class Api(private val repository: ContentRepository, private val device: com.hgtv.star.core.DeviceSession, private val library: UserLibrary) {
     private val videos=VideoSessions(repository)
     private val danmaku=DanmakuJobs(repository)
     private val idPattern=Regex("[0-9]{1,30}")
@@ -192,7 +193,7 @@ private class Api(private val repository: ContentRepository, private val device:
             videos.get(vid,quality)
         } catch(first: Exception) {
             // 第一次播放時裝置可能還沒註冊成功：補註冊一次再取地址。
-            if(device.apply(repository)) runCatching { videos.get(vid,quality) }.getOrNull() else null
+            if(device.ensureRegistered(repository)) runCatching { videos.get(vid,quality) }.getOrNull() else null
         } ?: return@use sendJson(exchange,502,JSONObject().put("error","取不到播放地址，請稍後再試"))
         val total=remote.total
         val range=parseRange(exchange.requestHeaders.getFirst("Range"),total)
