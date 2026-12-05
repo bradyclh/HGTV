@@ -788,6 +788,17 @@ internal class SeekIndicator(context: Context) : View(context) {
             invalidate()
         }
 
+    /**
+     * 快进快退还没落地时的目标位置（0f–1f）；null 表示没有在跳。
+     * 画成从当前进度到目标的一段虚线，加一个空心圈，放开按键真正跳转后清掉。
+     */
+    var preview: Float? = null
+        set(value) {
+            field = value?.coerceIn(0f, 1f)
+            invalidate()
+        }
+    private val dash = android.graphics.DashPathEffect(floatArrayOf(context.tvDp(6).toFloat(), context.tvDp(4).toFloat()), 0f)
+
     override fun onDraw(canvas: Canvas) {
         val middle = height / 2f
         val trackHeight = dp(4).toFloat().coerceAtLeast(1f)
@@ -801,6 +812,19 @@ internal class SeekIndicator(context: Context) : View(context) {
         val played = (width * progress).coerceIn(0f, width.toFloat())
         paint.color = TvStyle.playerText
         if (played > radius) canvas.drawRoundRect(0f, top, played, bottom, radius, radius, paint)
+        preview?.let { target ->
+            val x = (width * target).coerceIn(knobRadius, edge)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = trackHeight
+            paint.pathEffect = dash
+            paint.color = TvStyle.playerDim
+            canvas.drawLine(played.coerceIn(knobRadius, edge), middle, x, middle, paint)
+            paint.pathEffect = null
+            paint.strokeWidth = dp(2).toFloat()
+            paint.color = TvStyle.playerText
+            canvas.drawCircle(x, middle, knobRadius + dp(2), paint)
+            paint.style = Paint.Style.FILL
+        }
         if (width > 0) canvas.drawCircle(played.coerceIn(knobRadius, edge), middle, knobRadius, paint)
     }
 }

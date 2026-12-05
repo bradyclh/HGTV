@@ -100,7 +100,7 @@ internal fun MainActivity.playEpisode(index: Int,position: Long=0,autoplay: Bool
         // 一个已经关闭的视频而报错），等新源出画面再收；非无感路径下面紧接着就收掉。
         retiringVideo=video; retiringHttp=playbackHttp; video=null; playbackHttp=null
         if(!seamless) retirePreviousEpisode() else scheduleRetire()
-        main.removeCallbacks(hideHud); main.removeCallbacks(seekRunnable); pendingSeek=null
+        main.removeCallbacks(hideHud); main.removeCallbacks(seekRunnable); pendingSeek=null; seekBadge?.visibility=View.GONE
     } else releasePlayer()
     artwork.cancelPage(clearMemory=true)
     playbackHttp=claimedHttp; video=prefetched
@@ -233,6 +233,11 @@ internal fun MainActivity.playEpisode(index: Int,position: Long=0,autoplay: Bool
         // 这个滚动容器高度是 WRAP_CONTENT，内容永远不超过自己，因此不需要外壳裁剪；
         // 容器自己也不裁剪，播放器按钮放大后的底色才能画出来。
         root.addView(ScrollView(this).apply { isVerticalScrollBarEnabled=false; clipChildren=false; clipToPadding=false; addView(hud) },FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM)) // focus-bleed-exempt: 边界就是整屏宽，播放器按钮离边缘 ≥78dp
+        seekBadge=text("",40f,TvStyle.playerText).apply {
+            setTypeface(null,Typeface.BOLD); gravity=Gravity.CENTER; visibility=View.GONE
+            setShadowLayer(8f,0f,2f,0xB0000000.toInt())
+        }
+        root.addView(seekBadge,FrameLayout.LayoutParams(-2,-2,Gravity.CENTER).apply { bottomMargin=dp(60) })
         root.addView(card,FrameLayout.LayoutParams(dp(680),-2,Gravity.CENTER)) // focus-bleed-exempt: 卡片自带 44dp 内边距，按钮放大后不会贴边
     }
     playbackTitle.text="${data.series.title}  ·  第 ${episodeIndex+1} 集"

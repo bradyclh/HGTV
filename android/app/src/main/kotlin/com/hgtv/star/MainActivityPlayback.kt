@@ -197,7 +197,9 @@ internal fun MainActivity.updatePlaybackText() {
     val duration=p.duration.coerceAtLeast(0); val position=pendingSeek ?: p.currentPosition
     val span="${formatSpan(position)} / ${formatSpan(duration)}"
     playbackText.text=if(p.playbackState==Player.STATE_BUFFERING) "缓冲中 · $span" else if(p.playbackState==Player.STATE_ENDED) "本集已结束 · $span" else span
-    progressBar.progress=if(duration>0) position.toFloat()/duration else 0f
+    // 进度条留在真实位置，还没落地的跳转目标另外画成虚线预览（见 SeekIndicator.preview）。
+    progressBar.progress=if(duration>0) p.currentPosition.toFloat()/duration else 0f
+    progressBar.preview=pendingSeek?.takeIf { duration>0 }?.let { it.toFloat()/duration }
 }
 internal fun MainActivity.requestPlayback(play: Boolean) {
     requestedAutoplay=play; pausedForLifecycle=!play
@@ -212,7 +214,7 @@ internal fun MainActivity.requestPlayback(play: Boolean) {
 internal fun MainActivity.togglePlayback()=requestPlayback(!(if(playbackReady) player?.playWhenReady ?: requestedAutoplay else requestedAutoplay))
 internal fun MainActivity.seekTo(position: Long) {
     val p=player ?: return; if(!playbackReady || p.duration<=0) return
-    main.removeCallbacks(seekRunnable); pendingSeek=null
+    main.removeCallbacks(seekRunnable); pendingSeek=null; seekBadge?.visibility=View.GONE
     p.seekTo(position.coerceIn(0,(p.duration-500).coerceAtLeast(0))); updatePlaybackText(); syncMediaSession(); showHud()
 }
 internal fun MainActivity.skipEpisode(direction: Int) {
@@ -315,11 +317,17 @@ internal fun MainActivity.showDanmakuSpeedPicker(anchor: TextView,inPlayer: Bool
  */
 internal fun MainActivity.danmakuLabel(prefix: String)=prefix+library.danmakuMode.label+
     if(danmakuCount<0) "" else "（上一集 ${if(danmakuCount>0) "$danmakuCount 条" else "无弹幕"}）"
+/** 快进快退每下跳多少毫秒：按住越久跳得越远（[repeat] 是按键的 repeatCount）。 */
+internal fun seekStep(repeat: Int): Int = when { repeat>=15 -> 60000; repeat>=5 -> 30000; else -> 10000 }
 internal fun MainActivity.seek(direction: Int,repeat: Int) {
     val p=player ?: return; if(!playbackReady) return
     val duration=p.duration; if(duration<=0) return
-    val step=if(repeat>4) 30000 else 10000
+    // 按住三档加速：前 5 下每下 10 秒，接着 30 秒，按住超过约 15 下（一秒多）后每下 60 秒。
+    val step=seekStep(repeat)
     pendingSeek=((pendingSeek ?: p.currentPosition)+direction*step).coerceIn(0,(duration-500).coerceAtLeast(0))
+    val delta=((pendingSeek ?: 0L)-p.currentPosition)/1000
+    seekBadge?.text=(if(delta>=0) "+" else "−")+"${kotlin.math.abs(delta)} 秒"
+    seekBadge?.visibility=View.VISIBLE
     main.removeCallbacks(seekRunnable); main.postDelayed(seekRunnable,250); updatePlaybackText(); showHud()
 }
 internal fun MainActivity.dismissPlaybackMenu() {

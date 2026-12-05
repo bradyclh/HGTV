@@ -684,7 +684,9 @@ class MainActivity: Activity() {
         }
     }
     internal val hideHud=Runnable { if(screen=="player" && !panel && player?.isPlaying==true && !playError) hidePlaybackOverlay() }
-    internal val seekRunnable=Runnable { pendingSeek?.let { player?.seekTo(it) }; pendingSeek=null }
+    internal val seekRunnable=Runnable { pendingSeek?.let { player?.seekTo(it) }; pendingSeek=null; seekBadge?.visibility=View.GONE; progressBar.preview=null }
+    /** 画面中央的「+60 秒」：按住快进快退时显示累计跳转量，放开落地后收起。 */
+    internal var seekBadge: TextView?=null
     // ---- 播放过程中要按「同一个对象」重用的字段 ----
     // 这两枚 Runnable 会在 removeCallbacks 里按身份比对，必须是字段（扩展属性没有初始化器，
     // 写成 getter 会每次返回新对象、removeCallbacks 就失效了）。

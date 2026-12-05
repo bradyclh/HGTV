@@ -216,7 +216,7 @@ internal fun MainActivity.releasePlayer() {
     val wasForeground=foreground; foreground=false
     val oldPanel=episodePanel; episodePanel=null; oldPanel?.dismiss(); foreground=wasForeground
     speedDialog?.dismiss(); speedDialog=null
-    main.removeCallbacks(hideHud); main.removeCallbacks(seekRunnable); pendingSeek=null
+    main.removeCallbacks(hideHud); main.removeCallbacks(seekRunnable); pendingSeek=null; seekBadge?.visibility=View.GONE
     restoreBufferingUi(); retirePreviousEpisode()
     playerListener?.let { player?.removeListener(it) }; playerListener=null
     video?.close(); video=null; playerView?.player=null; playerView=null; player?.release(); player=null; playbackReady=false
