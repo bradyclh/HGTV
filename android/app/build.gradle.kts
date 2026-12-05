@@ -18,8 +18,8 @@ android {
         // 代价：Google Play 要求 34+，本应用是自签分发、不进 Play，不受影响。
         targetSdk = 29
         multiDexEnabled = true
-        versionCode = System.getenv("HGTV_VERSION_CODE")?.toInt() ?: 56
-        versionName = System.getenv("HGTV_VERSION_NAME") ?: "1.3.1"
+        versionCode = System.getenv("HGTV_VERSION_CODE")?.toInt() ?: 57
+        versionName = System.getenv("HGTV_VERSION_NAME") ?: "1.3.2"
     }
     buildFeatures { buildConfig = true }
     signingConfigs {
