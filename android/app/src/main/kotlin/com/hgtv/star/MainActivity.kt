@@ -645,6 +645,13 @@ class MainActivity: Activity() {
     internal lateinit var playbackText: TextView
     internal lateinit var progressBar: SeekIndicator
     internal lateinit var controls: LinearLayout
+    /** 播放失败时画面中央的错误卡片（分类标签 / 标题 / 说明 / 按钮 / 错误码），见 [playerFailure]。 */
+    internal var errorCard: View?=null
+    internal var errorChip: TextView?=null
+    internal var errorHeadline: TextView?=null
+    internal var errorDetail: TextView?=null
+    internal var errorFooter: TextView?=null
+    internal var errorCode=""
     internal var transportIcon: ImageView?=null
     internal var qualityOption: TextView?=null
     internal var speedOption: TextView?=null

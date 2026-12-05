@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hgtv.star
 
+import com.hgtv.star.player.FailureKind
+import com.hgtv.star.tv.ButtonTone
+import com.hgtv.star.player.PlaybackFailure
 import android.app.Activity
 import android.os.Bundle
 import android.os.Handler
@@ -114,10 +117,10 @@ internal fun MainActivity.currentPosition(): Long = pendingSeek ?: player?.curre
 internal fun MainActivity.cancelRecovery() { main.removeCallbacks(retryRunnable); retryPending=false; autoRecovery=false }
 internal fun MainActivity.scheduleRecovery() {
     if(!foreground || !playError || !autoRecovery || retryPending) return
-    if(!recovery.remaining) { autoRecovery=false; playbackText.text="已自动重试 3 次，仍无法播放。可手动重试或切换清晰度。"; return }
-    if(!networkAvailable()) { playbackText.text="网络已断开，联网后自动续播 · 第 ${episodeIndex+1} 集 ${formatTime(retryPosition)}"; return }
+    if(!recovery.remaining) { autoRecovery=false; failureStatus("已自动重试 3 次，仍无法播放"); return }
+    if(!networkAvailable()) { failureStatus("网络已断开，联网后自动续播 · 第 ${episodeIndex+1} 集 ${formatTime(retryPosition)}"); return }
     val delay=recovery.delayMillis ?: return
-    playbackText.text="${if(retryAutoplay) "准备恢复播放" else "准备恢复暂停位置"} · ${delay/1000f} 秒后重试 ${recovery.attempts+1}/3 · ${formatTime(retryPosition)}"
+    failureStatus("${if(retryAutoplay) "准备恢复播放" else "准备恢复暂停位置"} · ${delay/1000f} 秒后重试 ${recovery.attempts+1}/3 · ${formatTime(retryPosition)}")
     retryPending=true; main.postDelayed(retryRunnable,delay)
 }
 internal fun MainActivity.playerFailure(problem: Throwable) {
@@ -125,19 +128,29 @@ internal fun MainActivity.playerFailure(problem: Throwable) {
     saveProgress(); cancelRecovery(); cancelPrefetch()
     // 无感切集留下的两个尾巴：缓冲指示要恢复，上一集的视频与传输要收掉（这一集已经出错，不会再出画面了）。
     restoreBufferingUi(); retirePreviousEpisode()
-    playError=true; player?.pause(); progressBar.visibility=View.GONE; hud.visibility=View.VISIBLE; controls.removeAllViews(); controls.visibility=View.VISIBLE; panel=true
+    playError=true; player?.pause(); progressBar.visibility=View.GONE; hud.visibility=View.GONE; controls.removeAllViews(); controls.visibility=View.VISIBLE; panel=true
     // 出错界面要让用户看清是哪一集，标题条这时必须露出来。
     playbackTopBar?.visibility=View.VISIBLE
     dismissPlaybackMenu()
-    val decoding=problem is PlaybackException && problem.errorCode in 3000..4999
-    val retryable=if(problem is PlaybackException) problem.errorCode in 2000..2999 || problem.errorCode==PlaybackException.ERROR_CODE_TIMEOUT else problem is java.io.IOException
-    playbackText.text=if(decoding) "电视无法解码当前视频，可尝试更低清晰度。" else "播放失败，可重试或切换清晰度。"
-    val actions=row(); controls.addView(actions)
-    addButton(actions,"立即重试") { playEpisode(episodeIndex,retryPosition,retryAutoplay) }.requestFocus()
-    addButton(actions,"尝试 720P") { library.maxQuality=720; playEpisode(episodeIndex,retryPosition,retryAutoplay) }
-    addButton(actions,"返回选集") { returnToDetail(true) }
-    if(retryable && !sleepStopped) {
-        addButton(controls,"停止自动重试") { cancelRecovery(); playbackText.text="自动重试已停止，观看位置已保留。" }
+    // 分类给出白话标题、说明与该给的按钮（片源格式问题换清晰度、自动重试都没用）。
+    val info=PlaybackFailure.classify(problem,(problem as? PlaybackException)?.errorCode)
+    errorCode=info.kind.code
+    errorChip?.text=info.kind.label; errorHeadline?.text=info.headline; errorDetail?.text=info.detail
+    errorCard?.visibility=View.VISIBLE
+    val hasNext=episodeIndex < (detail?.episodes?.lastIndex ?: 0)
+    val actions=row().apply { clipChildren=false; clipToPadding=false }; controls.addView(actions)
+    if(info.kind==FailureKind.CODEC) {
+        if(hasNext) addButton(actions,"播放下一集",tone=ButtonTone.PRIMARY) { playEpisode(episodeIndex+1) }.requestFocus()
+        addButton(actions,"返回选集") { returnToDetail(true) }.also { if(!hasNext) it.requestFocus() }
+        addButton(actions,"重新获取") { playEpisode(episodeIndex,retryPosition,retryAutoplay) }
+    } else {
+        addButton(actions,"立即重试",tone=ButtonTone.PRIMARY) { playEpisode(episodeIndex,retryPosition,retryAutoplay) }.requestFocus()
+        if(info.offerLowerQuality && library.maxQuality>720) addButton(actions,"尝试 720P") { library.maxQuality=720; playEpisode(episodeIndex,retryPosition,retryAutoplay) }
+        addButton(actions,"返回选集") { returnToDetail(true) }
+    }
+    failureStatus(if(info.retryable && !sleepStopped) "准备自动重试" else "观看进度已保留 · ${formatTime(retryPosition)}")
+    if(info.retryable && !sleepStopped) {
+        addButton(actions,"停止自动重试") { cancelRecovery(); failureStatus("自动重试已停止，观看位置已保留") }
         autoRecovery=true; scheduleRecovery()
     }
     // 只记类别与本地化讯息（去掉网址），排查时不必再猜是取源、分段还是解码出的错。
@@ -146,15 +159,21 @@ internal fun MainActivity.playerFailure(problem: Throwable) {
     }
     android.util.Log.w("HGTV","Playback failure: $chain"+(if(problem is PlaybackException) " code=${problem.errorCodeName}" else ""))
 }
+/** 失败状态的一行说明：底部 HUD 与错误卡片的页脚同时更新（页脚多带一个短错误码，方便回报）。 */
+internal fun MainActivity.failureStatus(message: String) {
+    playbackText.text=message
+    errorFooter?.text=if(errorCode.isEmpty()) message else "$message · $errorCode"
+}
 internal fun MainActivity.hidePlaybackOverlay() {
     main.removeCallbacks(hideHud)
-    panel=false; dismissPlaybackMenu(); controls.visibility=View.GONE; controls.clearFocus(); hud.visibility=View.GONE
+    panel=false; dismissPlaybackMenu(); if(!playError) { controls.visibility=View.GONE; controls.clearFocus(); errorCard?.visibility=View.GONE }; hud.visibility=View.GONE
     // 标题条跟底部控制条同一套显隐：播放时屏幕上不留任何文字。
     playbackTopBar?.visibility=View.GONE
 }
 internal fun MainActivity.showHud() {
     // 设置菜单打开时底部控制条保持收起，避免和菜单抢同一块画面。
-    if(screen!="player" || playbackMenu!=null) return
+    // 出错时画面中央是错误卡片（标题、说明、按钮、状态都在里面），底部控制条不再叠上来。
+    if(screen!="player" || playbackMenu!=null || playError) return
     hud.visibility=View.VISIBLE; updatePlaybackText(); main.removeCallbacks(hideHud)
     playbackTopBar?.visibility=View.VISIBLE
     if(!panel && player?.isPlaying==true) main.postDelayed(hideHud,4500)

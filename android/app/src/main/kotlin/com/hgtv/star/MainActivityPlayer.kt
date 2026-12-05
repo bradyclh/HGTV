@@ -208,15 +208,37 @@ internal fun MainActivity.playEpisode(index: Int,position: Long=0,autoplay: Bool
             },
             lp(dp(75),dp(38)).apply { gravity=Gravity.CENTER_HORIZONTAL; topMargin=dp(8) }
         )
-        controls=row().apply { setPadding(0,dp(12),0,0); visibility=View.GONE }; hud.addView(controls)
+        // 播放失败的错误卡片：压在画面正中央，按钮行就是原来 HUD 里的 [controls]（焦点与返回键逻辑不变）。
+        // 和标题条、HUD 一样压在视频上，文字固定暖白、底板是半透明黑，不跟主题。
+        val card=column().apply {
+            setPadding(dp(44),dp(36),dp(44),dp(32))
+            background=android.graphics.drawable.GradientDrawable().apply { cornerRadius=dp(TvStyle.RADIUS_DIALOG).toFloat(); setColor(0xE6141519.toInt()) }
+            visibility=View.GONE
+            clipChildren=false; clipToPadding=false
+        }
+        errorChip=text("",14f,TvStyle.onLit).apply {
+            setTypeface(null,Typeface.BOLD); setPadding(dp(12),dp(3),dp(12),dp(3))
+            background=android.graphics.drawable.GradientDrawable().apply { cornerRadius=dp(14).toFloat(); setColor(TvStyle.accent) }
+        }
+        card.addView(errorChip,lp(-2,-2))
+        errorHeadline=text("",26f,TvStyle.playerText).apply { setTypeface(null,Typeface.BOLD); setLineSpacing(0f,1.2f) }
+        card.addView(errorHeadline,lp(-1,-2).apply { topMargin=dp(16) })
+        errorDetail=text("",17f,TvStyle.playerDim).apply { setLineSpacing(0f,1.35f) }
+        card.addView(errorDetail,lp(-1,-2).apply { topMargin=dp(10) })
+        controls=row().apply { setPadding(0,dp(22),0,0); visibility=View.GONE; clipChildren=false; clipToPadding=false }
+        card.addView(controls,lp(-1,-2))
+        errorFooter=text("",13f,TvStyle.playerDim)
+        card.addView(errorFooter,lp(-1,-2).apply { topMargin=dp(16) })
+        errorCard=card
         // 这个滚动容器高度是 WRAP_CONTENT，内容永远不超过自己，因此不需要外壳裁剪；
         // 容器自己也不裁剪，播放器按钮放大后的底色才能画出来。
         root.addView(ScrollView(this).apply { isVerticalScrollBarEnabled=false; clipChildren=false; clipToPadding=false; addView(hud) },FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM)) // focus-bleed-exempt: 边界就是整屏宽，播放器按钮离边缘 ≥78dp
+        root.addView(card,FrameLayout.LayoutParams(dp(680),-2,Gravity.CENTER)) // focus-bleed-exempt: 卡片自带 44dp 内边距，按钮放大后不会贴边
     }
     playbackTitle.text="${data.series.title}  ·  第 ${episodeIndex+1} 集"
     loadDanmaku(data.episodes[episodeIndex],data.series.id)
     playbackText.text="正在获取播放地址…"; progressBar.progress=0f; progressBar.visibility=View.VISIBLE; hidePlaybackOverlay()
-    controls.removeAllViews(); controls.visibility=View.GONE
+    controls.removeAllViews(); controls.visibility=View.GONE; errorCard?.visibility=View.GONE
     syncMediaSession()
     val requestedId=data.episodes[episodeIndex]; val maxQuality=library.maxQuality; val ticket=generation
     work({
