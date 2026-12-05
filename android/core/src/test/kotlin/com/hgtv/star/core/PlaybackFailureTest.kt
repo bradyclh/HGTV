@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package com.hgtv.star.player
+package com.hgtv.star.core
 
 import java.io.IOException
 import java.net.SocketTimeoutException
@@ -39,5 +39,14 @@ class PlaybackFailureTest {
         assertEquals(FailureKind.DECODE, info.kind)
         assertTrue(info.offerLowerQuality)
         assertFalse(info.retryable)
+    }
+
+    @Test fun jsonCarriesWhatTheWebErrorCardNeeds() {
+        val json = PlaybackFailure.classify(IOException("沒有電視可播放的畫質")).toJson()
+        assertEquals("CODEC", json.getString("kind"))
+        assertEquals("NO_TV_CODEC", json.getString("code"))
+        assertFalse(json.getBoolean("retryable"))
+        assertTrue(json.getString("headline").isNotBlank())
+        assertTrue(json.has("detail") && json.has("label") && json.has("offerLowerQuality"))
     }
 }

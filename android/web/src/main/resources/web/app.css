@@ -233,3 +233,11 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
   .side { position: static; max-height: none; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
 }
+
+/* 播放失敗卡：與電視版錯誤卡同一套內容（類別、標題、說明、操作、錯誤碼） */
+.stage .status .failure { max-width: 520px; display: flex; flex-direction: column; gap: 10px; text-align: left; padding: 24px 28px; border-radius: 14px; background: rgba(20, 21, 25, .9); }
+.failure .chip { align-self: flex-start; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--accent, #f2c14e); color: var(--on-accent, #1a1406); }
+.failure-head { font-size: 20px; font-weight: 700; }
+.failure-detail { font-size: 15px; line-height: 1.6; opacity: .85; }
+.failure-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.failure-code { font-size: 12px; opacity: .55; letter-spacing: .5px; }

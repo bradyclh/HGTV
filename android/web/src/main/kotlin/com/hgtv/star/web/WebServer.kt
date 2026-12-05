@@ -5,6 +5,8 @@ import com.hgtv.star.core.CatalogPage
 import com.hgtv.star.core.CategoryCatalog
 import com.hgtv.star.core.ContentRepository
 import com.hgtv.star.core.Danmaku
+import com.hgtv.star.core.FailureInfo
+import com.hgtv.star.core.PlaybackFailure
 import com.hgtv.star.core.RankBoard
 import com.hgtv.star.core.Series
 import com.sun.net.httpserver.HttpExchange
@@ -89,6 +91,8 @@ private class Gate(private val auth: AccessAuth?) {
 }
 
 private class Api(private val repository: ContentRepository, private val device: com.hgtv.star.core.DeviceSession, private val library: UserLibrary) {
+    /** 每一集最後一次取播放地址失敗的分類（成功取到就清掉），給 `/api/failure` 用。 */
+    private val failures=java.util.concurrent.ConcurrentHashMap<String,FailureInfo>()
     private val videos=VideoSessions(repository)
     private val danmaku=DanmakuJobs(repository)
     private val idPattern=Regex("[0-9]{1,30}")
@@ -169,6 +173,7 @@ private class Api(private val repository: ContentRepository, private val device:
                 "related" -> repository.related(id("id"),param("title")).let { works ->
                     JSONObject().put("items",works.items.json()).put("seasons",works.seasons.json()) }
                 "danmaku" -> danmaku.snapshot(id("vid"),id("series"))
+                "failure" -> failures[id("vid")]?.toJson() ?: JSONObject().put("kind","NONE")
                 // 自動連播的預先載入：下一集的地址、加密索引與開頭片段在背景準備好，彈幕也先開始抓。
                 "prefetch" -> {
                     val vid=id("vid")
@@ -189,12 +194,22 @@ private class Api(private val repository: ContentRepository, private val device:
         val vid=exchange.requestURI.path.removePrefix("/video/").substringBefore('.')
         val quality=parseQuery(exchange.requestURI.rawQuery)["q"]?.toIntOrNull()?.coerceIn(360,2160) ?: 1080
         if(!vid.matches(idPattern)) return@use sendJson(exchange,400,JSONObject().put("error","集數無效"))
+        var problem: Exception?=null
         val remote=try {
             videos.get(vid,quality)
         } catch(first: Exception) {
+            problem=first
             // 第一次播放時裝置可能還沒註冊成功：補註冊一次再取地址。
-            if(device.ensureRegistered(repository)) runCatching { videos.get(vid,quality) }.getOrNull() else null
-        } ?: return@use sendJson(exchange,502,JSONObject().put("error","取不到播放地址，請稍後再試"))
+            if(device.ensureRegistered(repository)) try { videos.get(vid,quality) } catch(second: Exception) { problem=second; null } else null
+        }
+        if(remote==null) {
+            // 與電視同一套分類（core 的 PlaybackFailure）：<video> 讀不到回應內容，
+            // 前端出錯時再問 /api/failure?vid= 拿這份說明。
+            val info=PlaybackFailure.classify(problem ?: java.io.IOException("取不到播放地址"))
+            failures[vid]=info
+            return@use sendJson(exchange,502,info.toJson().put("error",info.headline))
+        }
+        failures.remove(vid)
         val total=remote.total
         val range=parseRange(exchange.requestHeaders.getFirst("Range"),total)
         val headers=exchange.responseHeaders

@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hgtv.star
 
-import com.hgtv.star.player.FailureKind
 import com.hgtv.star.tv.ButtonTone
-import com.hgtv.star.player.PlaybackFailure
 import android.app.Activity
 import android.os.Bundle
 import android.os.Handler

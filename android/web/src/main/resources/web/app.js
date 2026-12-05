@@ -420,10 +420,28 @@ async function playPage(token, id, episodeNumber) {
   video.addEventListener('playing', () => { status.hidden = true; });
   video.addEventListener('canplay', () => { status.hidden = true; });
   video.addEventListener('waiting', () => { status.hidden = false; status.textContent = '緩衝中…'; });
-  video.addEventListener('error', () => {
+  // 播放失敗：與電視同一套分類（core 的 PlaybackFailure）。<video> 讀不到伺服器的錯誤內容，
+  // 所以出錯後再問 /api/failure；伺服器沒有記錄（例如瀏覽器自己解不了）就退回原本的說明。
+  video.addEventListener('error', async () => {
     status.hidden = false;
-    status.innerHTML = `<div>播放失敗：${video.error?.code === 4 ? '這集的格式瀏覽器無法播放，或播放地址已失效' : '網路或伺服器錯誤'}</div><button class="btn" id="retry">重試</button>`;
-    $('#retry').addEventListener('click', () => load(true));
+    status.textContent = '播放失敗，正在查原因…';
+    let info = null;
+    try { info = await api(`failure?vid=${vid}`, { fresh: true }); } catch (_) {}
+    if (!info || info.kind === 'NONE') {
+      info = { label: '播放', code: video.error?.code === 4 ? 'BROWSER_FORMAT' : 'NETWORK', retryable: true,
+        headline: video.error?.code === 4 ? '這集的格式瀏覽器無法播放' : '網路或伺服器錯誤',
+        detail: video.error?.code === 4 ? '可能是播放地址已失效，重試一次通常就好。' : '請檢查網路後重試，觀看進度會保留。' };
+    }
+    const actions = [];
+    if (info.kind === 'CODEC' && index < total - 1) actions.push('<button class="btn primary" id="f-next">播放下一集</button>');
+    else actions.push('<button class="btn primary" id="retry">立即重試</button>');
+    if (info.offerLowerQuality && settings.quality > 720) actions.push('<button class="btn" id="f-720">嘗試 720P</button>');
+    status.innerHTML = `<div class="failure"><span class="chip">${esc(info.label)}</span>
+      <div class="failure-head">${esc(info.headline)}</div><div class="failure-detail">${esc(info.detail)}</div>
+      <div class="failure-actions">${actions.join('')}</div><div class="failure-code">${esc(info.code)}</div></div>`;
+    $('#retry')?.addEventListener('click', () => load(true));
+    $('#f-next')?.addEventListener('click', () => go(index + 1));
+    $('#f-720')?.addEventListener('click', () => { store.setting('quality', 720); settings.quality = 720; load(true); });
   });
   video.addEventListener('volumechange', () => store.setting('volume', video.volume));
   let lastSave = 0;

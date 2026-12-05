@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-package com.hgtv.star.player
+package com.hgtv.star.core
 
 import java.io.IOException
 import java.net.ConnectException
@@ -18,7 +18,7 @@ import javax.net.ssl.SSLException
  * 只看异常类型与本地化讯息，**不**依赖 media3：[errorCode] 由调用方从 `PlaybackException` 取出传进来，
  * 因此可以在 JVM 单元测试里直接跑。
  */
-internal enum class FailureKind(val label: String, val code: String) {
+enum class FailureKind(val label: String, val code: String) {
     CODEC("片源格式", "NO_TV_CODEC"),
     EMPTY("播放介面", "EMPTY_RESPONSE"),
     REGISTER("裝置註冊", "DEVICE_REGISTER"),
@@ -28,7 +28,7 @@ internal enum class FailureKind(val label: String, val code: String) {
     UNKNOWN("播放", "UNKNOWN"),
 }
 
-internal data class FailureInfo(
+data class FailureInfo(
     val kind: FailureKind,
     val headline: String,
     val detail: String,
@@ -36,9 +36,15 @@ internal data class FailureInfo(
     val retryable: Boolean,
     /** 「尝试 720P」这个按钮有没有意义：只有解码与网络类问题降清晰度可能有帮助。 */
     val offerLowerQuality: Boolean,
-)
+) {
+    /** 网页版 `/api/failure` 的回应：前端照这几个字段画出与电视同一张错误卡。 */
+    fun toJson(): org.json.JSONObject = org.json.JSONObject()
+        .put("kind", kind.name).put("label", kind.label).put("code", kind.code)
+        .put("headline", headline).put("detail", detail)
+        .put("retryable", retryable).put("offerLowerQuality", offerLowerQuality)
+}
 
-internal object PlaybackFailure {
+object PlaybackFailure {
     /**
      * [errorCode] 是 media3 `PlaybackException.errorCode`（不是播放器异常时传 null）。
      * 2000..2999 是 IO / 网络，3000..4999 是解析与解码（见 media3 文档）。
