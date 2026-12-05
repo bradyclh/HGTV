@@ -85,6 +85,15 @@ internal enum class TvTheme(
     val isDark: Boolean
 ) {
     /** 经典浅灰：最中性的一套，蓝灰底色配一块冷调石板强调色。 */
+    // —— 2026-12-05 追加：预设主题。近黑底 + 唯一强调色香槟金，焦点、已看过勾、更新提示同一个金色，
+    // 海报是画面里最亮的东西；卡片（light）与底色拉开约 1.3:1，不再是灰卡叠灰底。
+    CINEMA_GOLD(
+        "影院黑金 Cinema Gold", "影院、沉浸、海報優先", "cinema-gold",
+        base = 0xFF111113.toInt(), light = 0xFF1F1F23.toInt(), dark = 0xFF08080A.toInt(),
+        lit = 0xFFF2C14E.toInt(), onLit = 0xFF1A1406.toInt(), ink = 0xFFF2F0EA.toInt(),
+        accent = 0xFFF2C14E.toInt(), tips = 0xFFF2C14E.toInt(), isDark = true
+    ),
+
     SOFT_GRAY(
         "經典淺灰 Soft Gray", "音樂播放器、智慧家居控制台、計算機工具", "soft-gray",
         base = 0xFFE0E5EC.toInt(), light = 0xFFFFFFFF.toInt(), dark = 0xFFA3B1C6.toInt(),
@@ -269,7 +278,7 @@ internal enum class TvTheme(
 
     companion object {
         /** 读不到偏好时用深色：电视多在暗环境里看，也是这套材质的原始版本。 */
-        val fallback: TvTheme = DEEP_DARK
+        val fallback: TvTheme = CINEMA_GOLD
 
         /** 按落盘字符串取主题；未知值（降级、手改配置）一律退回 [fallback]。 */
         fun of(value: String?): TvTheme =

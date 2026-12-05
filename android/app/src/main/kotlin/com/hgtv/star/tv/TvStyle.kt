@@ -67,7 +67,7 @@ object TvStyle {
     // —— 主题 ——
 
     /**
-     * 当前主题。默认 [TvTheme.DEEP_DARK]（材质原本的那一套），
+     * 当前主题。默认 [TvTheme.CINEMA_GOLD]（2026-12 起；材质原本的那一套是 [TvTheme.DEEP_DARK]），
      * 由 `MainActivity.onCreate` 按本机保存的偏好覆盖，之后只经 [applyTheme] 改动。
      */
     internal var theme: TvTheme = TvTheme.fallback
