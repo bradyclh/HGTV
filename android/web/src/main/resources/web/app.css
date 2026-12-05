@@ -235,3 +235,7 @@ kbd { background: var(--surface-2); border: 1px solid var(--line); border-radius
 .failure-detail { font-size: 15px; line-height: 1.6; opacity: .85; }
 .failure-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
 .failure-code { font-size: 12px; opacity: .55; letter-spacing: .5px; }
+
+/* 服務版本落後提示 */
+.stale { padding: 10px 32px; font-size: 14px; background: var(--accent-soft); color: var(--text); border-bottom: 1px solid var(--line); }
+.stale code { padding: 1px 6px; border-radius: 4px; background: var(--well); color: var(--accent); }

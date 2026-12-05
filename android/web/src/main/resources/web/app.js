@@ -891,6 +891,18 @@ function route() {
   Promise.resolve((pages[name] || pages[''])()).catch((error) => { if (token === routeToken) view.innerHTML = errorBox(error); });
 }
 window.addEventListener('hashchange', route);
+// 版本檢查：跑著的服務比原始碼舊（程式更新了卻沒重啟）時，在頁首下方提示重啟指令。
+async function checkVersion() {
+  try {
+    const v = await api('version', { fresh: true });
+    const bar = document.getElementById('stale');
+    if (!v.behind) { bar.hidden = true; return; }
+    bar.innerHTML = `網頁服務版本落後（執行中 ${esc(v.commit.slice(0, 8))}，最新 ${esc(v.sourceCommit.slice(0, 8))}）：在 Mac 上執行 <code>tools/web.sh --restart</code> 更新。`;
+    bar.hidden = false;
+  } catch (_) {}
+}
+checkVersion();
+setInterval(checkVersion, 10 * 60 * 1000);
 store.init().finally(() => {
   const user = store.user;
   if (user) {

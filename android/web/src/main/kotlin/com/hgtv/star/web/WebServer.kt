@@ -174,6 +174,7 @@ private class Api(private val repository: ContentRepository, private val device:
                 "related" -> repository.related(id("id"),param("title")).let { works ->
                     JSONObject().put("items",works.items.json()).put("seasons",works.seasons.json()) }
                 "danmaku" -> danmaku.snapshot(id("vid"),id("series"))
+                "version" -> BuildInfo.json()
                 "failure" -> failures[id("vid")]?.toJson() ?: JSONObject().put("kind","NONE")
                 // 自動連播的預先載入：下一集的地址、加密索引與開頭片段在背景準備好，彈幕也先開始抓。
                 "prefetch" -> {
@@ -348,4 +349,35 @@ private fun serveStatic(exchange: HttpExchange) = exchange.use {
 
 private inline fun HttpExchange.use(block: () -> Unit) {
     try { block() } catch(_: IOException) { } finally { close() }
+}
+
+/**
+ * 執行中這份服務的版本（建置時寫進 `web-build.properties` 的 git commit），以及原始碼目錄目前的 HEAD。
+ *
+ * 網頁服務常常一跑就是好幾天：平台改版修好、程式也更新了，跑著的仍是舊程式。
+ * `tools/web.sh` 會用 `HGTV_SOURCE_DIR` 告訴服務原始碼在哪；兩個 commit 不同就是落後，
+ * 網頁會提示執行 `tools/web.sh --restart`。
+ */
+private object BuildInfo {
+    private val props = java.util.Properties().apply {
+        Api::class.java.getResourceAsStream("/web-build.properties")?.use(::load)
+    }
+    val commit: String = props.getProperty("commit").orEmpty()
+    private val builtAt: Long = props.getProperty("builtAt")?.toLongOrNull() ?: 0
+    private val startedAt = System.currentTimeMillis()
+    private val sourceDir = System.getenv("HGTV_SOURCE_DIR")?.takeIf { it.isNotBlank() }?.let(::File)
+
+    /** 原始碼目錄目前的 HEAD；不知道原始碼在哪、或不是 git 目錄時為空。 */
+    fun sourceCommit(): String = sourceDir?.let { dir ->
+        runCatching {
+            val process = ProcessBuilder("git", "-C", dir.path, "rev-parse", "HEAD").redirectErrorStream(true).start()
+            process.inputStream.bufferedReader().readText().trim().also { process.waitFor() }
+        }.getOrNull()?.takeIf { it.matches(Regex("[0-9a-f]{40}")) }
+    }.orEmpty()
+
+    fun json(): JSONObject {
+        val source = sourceCommit()
+        return JSONObject().put("commit", commit).put("builtAt", builtAt).put("startedAt", startedAt)
+            .put("sourceCommit", source).put("behind", commit.isNotEmpty() && source.isNotEmpty() && source != commit)
+    }
 }
