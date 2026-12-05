@@ -309,6 +309,10 @@ class Library(context: Context) {
         get() = state().settings.danmakuAlpha
         set(value) { val next = DanmakuStyle.alpha(value); if (next != danmakuAlpha) { state().settings = state().settings.copy(danmakuAlpha = next); put("danmakuAlpha", next) } }
     /** 弹幕移动速度档位（慢速 / 标准 / 快速）：影响整体通行速度，不影响弹幕之间的先后关系。 */
+    var danmakuDensity: DanmakuDensity
+        get() = state().settings.danmakuDensity
+        set(value) { if (value != danmakuDensity) { state().settings = state().settings.copy(danmakuDensity = value); put("danmakuDensity", value.storedValue) } }
+
     var danmakuSpeed: DanmakuSpeed
         get() = state().settings.danmakuSpeed
         set(value) { if (value != danmakuSpeed) { state().settings = state().settings.copy(danmakuSpeed = value); put("danmakuSpeed", value.storedValue) } }
@@ -336,6 +340,7 @@ class Library(context: Context) {
             "frameMode" to { merged.settings.frame.name }, "danmakuMode" to { merged.settings.danmaku.storedValue },
             "danmakuScale" to { merged.settings.danmakuScale }, "danmakuAlpha" to { merged.settings.danmakuAlpha },
             "danmakuSpeed" to { merged.settings.danmakuSpeed.storedValue },
+            "danmakuDensity" to { merged.settings.danmakuDensity.storedValue },
             "keymap" to { merged.settings.keys }))
         flush()
     }

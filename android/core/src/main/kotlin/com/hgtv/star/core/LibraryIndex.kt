@@ -109,7 +109,8 @@ object LibraryDisk {
             DanmakuStyle.alpha((values["danmakuAlpha"] as? Number)?.toFloat() ?: 1f),
             DanmakuSpeed.fromStored(values["danmakuSpeed"] as? String),
             // 按键绑定：磁盘上就是 [KeyMap.encode] 的产物（空串 = 全默认），坏值由 decode 逐条丢弃。
-            KeyMap.decode(values["keymap"] as? String).encode())
+            KeyMap.decode(values["keymap"] as? String).encode(),
+            DanmakuDensity.fromStored(values["danmakuDensity"] as? String))
         return LibraryIndex(BackupData(series("favorites"), history, ids("watched"),
             SearchHistory.decode(values["searches"] as? String ?: "[]"), settings, series("later"), ids("hidden")), updates)
     }

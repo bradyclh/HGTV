@@ -17,6 +17,7 @@ import com.hgtv.star.core.DanmakuMode
 import com.hgtv.star.core.DanmakuPart
 import com.hgtv.star.core.DanmakuRepeat
 import com.hgtv.star.core.DanmakuSpeed
+import com.hgtv.star.core.DanmakuDensity
 import com.hgtv.star.core.planHighlights
 import com.hgtv.star.core.repeatGroups
 
@@ -68,6 +69,8 @@ internal class DanmakuView(context: Context) : View(context),DanmakuEmojiStore.L
         const val TOP_INSET_DP=104
         /** 上方弹幕：整层只占屏幕高度的这一份，其余留白。 */
         const val TOP_MODE_SHARE=0.25f
+        /** 「上半屏」可用的高度比例：画面上半部，下半部留给台词字幕。 */
+        const val HALF_MODE_SHARE=0.5f
         /** 上方弹幕 / 只显一行离顶边留的安全边距，躲开电视过扫描。 */
         const val TOP_MODE_INSET_DP=20
         /** 底部控制层之上收住，弹幕不压进度条。 */
@@ -199,6 +202,14 @@ internal class DanmakuView(context: Context) : View(context),DanmakuEmojiStore.L
             relayout()
         }
 
+    /** 同屏密度（[DanmakuDensity.NORMAL] 为默认）：改的是启用几条轨道、排不上时等多久，同样要整批重排。 */
+    var crowd: DanmakuDensity=DanmakuDensity.NORMAL
+        set(value) {
+            if(field==value) return
+            field=value
+            relayout()
+        }
+
     /** 播放位置（毫秒），由宿主每帧提供。 */
     var positionMillis: () -> Long = { 0L }
     /** 是否正在播放：暂停时停在当前帧，不继续推进。 */
@@ -256,7 +267,7 @@ internal class DanmakuView(context: Context) : View(context),DanmakuEmojiStore.L
         highlights=planHighlights(groups,highlights)
         highlightCursor=0
         layoutLanes()
-        val lanes=if(mode==DanmakuMode.HIDDEN) 0 else laneCount
+        val lanes=if(mode==DanmakuMode.HIDDEN || laneCount<=0) 0 else (laneCount*crowd.laneShare).toInt().coerceIn(1,laneCount)
         if(lanes>0 && width>0 && height>0) schedule(lanes)
         // 这一集用到的表情图先全部排进解码队列：等画到它们的时候图多半已经在缓存里，
         // 屏幕上就不会先闪一下字形再换成图片。
@@ -298,7 +309,7 @@ internal class DanmakuView(context: Context) : View(context),DanmakuEmojiStore.L
                 if(candidate<start) { start=candidate; lane=index }
             }
             // 排不下：不强行叠加，直接跳过这一条（需求二「不应强行叠加显示」）。
-            if((start-want)*1000f>MAX_DELAY_MS) return@forEach
+            if((start-want)*1000f>crowd.maxDelayMs) return@forEach
             laneFree[lane]=start+(width+laneGap)/pixelsPerSecond
             lines+=Line(start,duration,width,lane,parts)
         }
@@ -393,9 +404,9 @@ internal class DanmakuView(context: Context) : View(context),DanmakuEmojiStore.L
                     highlightSize*0.6f+HIGHLIGHT_PAD_DP*density*0.5f)
                 laneHeight
             }
-            DanmakuMode.TOP -> {
+            DanmakuMode.TOP, DanmakuMode.HALF -> {
                 laneTop=TOP_MODE_INSET_DP*density
-                (height*TOP_MODE_SHARE-laneTop).coerceAtLeast(0f)
+                (height*(if(mode==DanmakuMode.HALF) HALF_MODE_SHARE else TOP_MODE_SHARE)-laneTop).coerceAtLeast(0f)
             }
             else -> {
                 laneTop=TOP_INSET_DP*density
@@ -458,6 +469,7 @@ internal class DanmakuView(context: Context) : View(context),DanmakuEmojiStore.L
         val centerY=when(mode) {
             DanmakuMode.SINGLE -> laneTop+laneHeight/2f
             DanmakuMode.TOP -> laneTop+(height*TOP_MODE_SHARE-laneTop)/2f
+            DanmakuMode.HALF -> laneTop+(height*HALF_MODE_SHARE-laneTop)/2f
             else -> height/2f
         }
         val left=((width-total)/2f).coerceAtLeast(density*8f)

@@ -45,6 +45,8 @@ enum class DanmakuMode(val storedValue: String, val label: String, val hint: Str
     /** 只显一行：整屏只有一条轨道，多密也不会上下叠字。 */
     SINGLE("single","只显一行","只显一行 · 屏幕内只滚动一行，多密也不会上下叠字"),
     TOP("top","上方显示","上方显示 · 只在画面上方区域滚动"),
+    /** 上半屏：比「上方显示」宽一倍，但不会压到画面下半部的台词字幕。 */
+    HALF("half","上半屏","上半屏 · 只在画面上半部滚动，不挡台词字幕"),
     FULL("full","全屏显示","全屏显示 · 整幅画面从上到下都能滚"),
     HIDDEN("hidden","隐藏弹幕","隐藏弹幕 · 完全不显示弹幕");
 
@@ -71,6 +73,21 @@ enum class DanmakuSpeed(val storedValue: String, val label: String, val factor: 
     SLOW("slow","慢速",0.75f,"慢速 · 长句子读得完"),
     NORMAL("normal","标准",1f,"标准 · 默认速度"),
     FAST("fast","快速",1.5f,"快速 · 弹幕特别密时用");
+
+    companion object { fun fromStored(value: String?) = entries.firstOrNull { it.storedValue==value } ?: NORMAL }
+}
+
+/**
+ * 同屏密度：同一时间最多铺几条弹幕。
+ *
+ * [laneShare] 是可用轨道里实际启用的比例（稀疏只用一半轨道，彼此隔得开）；
+ * [maxDelayMs] 是一条弹幕排不上轨道时最多等多久，超过就丢掉——等得越久，留下来的越多、画面越满。
+ * 「标准」就是加这个设置之前的行为（全部轨道、最多等 4 秒）。
+ */
+enum class DanmakuDensity(val storedValue: String, val label: String, val laneShare: Float, val maxDelayMs: Long, val hint: String) {
+    SPARSE("sparse","稀疏",0.5f,1_500L,"稀疏 · 只用一半轨道，挤不下就跳过"),
+    NORMAL("normal","标准",1f,4_000L,"标准 · 默认"),
+    DENSE("dense","密集",1f,10_000L,"密集 · 多等一会儿也尽量都显示");
 
     companion object { fun fromStored(value: String?) = entries.firstOrNull { it.storedValue==value } ?: NORMAL }
 }

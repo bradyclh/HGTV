@@ -129,6 +129,7 @@ internal fun MainActivity.playEpisode(index: Int,position: Long=0,autoplay: Bool
             textScale=library.danmakuScale
             textAlpha=library.danmakuAlpha
             speed=library.danmakuSpeed
+            crowd=library.danmakuDensity
             positionMillis={ player?.currentPosition ?: 0L }
             playing={ player?.isPlaying==true }
         }

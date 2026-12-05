@@ -15,10 +15,12 @@ data class BackupSettings(val quality: Int=1080,val speed: Float=1f,val autoNext
      * 与其余设置一样随备份走：换了电视之后手感不用重新调一遍。旧备份没有这个字段，
      * 读回来就是空串，也就是出厂绑定。
      */
-    val keys: String="") {
+    val keys: String="",
+    /** 弹幕同屏密度：后加字段，旧备份没有它就是「标准」。 */
+    val danmakuDensity: DanmakuDensity=DanmakuDensity.NORMAL) {
     fun json()=JSONObject().put("quality",quality).put("speed",speed.toDouble()).put("autoNext",autoNext).put("type",type.storedValue).put("frame",frame.name).put("danmaku",danmaku.storedValue)
         .put("danmakuScale",danmakuScale.toDouble()).put("danmakuAlpha",danmakuAlpha.toDouble()).put("danmakuSpeed",danmakuSpeed.storedValue)
-        .put("keys",keys)
+        .put("keys",keys).put("danmakuDensity",danmakuDensity.storedValue)
 }
 data class BackupData(val favorites: List<Series>,val history: List<BackupProgress>,val watched: Set<String>,val searches: List<RecentSearch>,val settings: BackupSettings,val later: List<Series> = emptyList(),val hidden: Set<String> = emptySet())
 
@@ -98,7 +100,8 @@ object LibraryBackup {
         // [KeyMap.decode] 逐条校验（坏段只丢自己那一条），因此这里只需要挡住长度与控制字符，
         // 不让一份手改过的备份把任意长文本塞进本机设置。
         val keys=if(settings.has("keys")) settings.optString("keys").takeIf { it.length<=400 && it.none(Char::isISOControl) } ?: "" else ""
-        return BackupData(favorites,history,watchedIds,searches,BackupSettings(quality,speed.toFloat(),autoNext,type,frame,danmaku,danmakuScale,danmakuAlpha,danmakuSpeed,keys),later,hiddenIds)
+        val danmakuDensity=DanmakuDensity.fromStored(settings.optString("danmakuDensity").takeIf { settings.has("danmakuDensity") })
+        return BackupData(favorites,history,watchedIds,searches,BackupSettings(quality,speed.toFloat(),autoNext,type,frame,danmaku,danmakuScale,danmakuAlpha,danmakuSpeed,keys,danmakuDensity),later,hiddenIds)
     }
     /** Existing favorites stay first; only newer imported progress replaces a local record. */
     fun merge(local: BackupData,incoming: BackupData,restoreSettings: Boolean): BackupData {

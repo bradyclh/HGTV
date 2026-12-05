@@ -24,6 +24,13 @@ class LibraryBackupTest {
         assertEquals(DanmakuMode.FULL,LibraryBackup.decode(legacy).settings.danmaku)
         assertEquals(DanmakuMode.TOP,LibraryBackup.decode(LibraryBackup.encode(data().copy(settings=BackupSettings(danmaku=DanmakuMode.TOP)))).settings.danmaku)
     }
+    @Test fun `danmaku density and half screen mode survive a backup round trip and legacy files default to normal`() {
+        val restored=LibraryBackup.decode(LibraryBackup.encode(data().copy(settings=BackupSettings(danmaku=DanmakuMode.HALF,danmakuDensity=DanmakuDensity.SPARSE)))).settings
+        assertEquals(DanmakuMode.HALF,restored.danmaku)
+        assertEquals(DanmakuDensity.SPARSE,restored.danmakuDensity)
+        val legacy=LibraryBackup.encode(data()).let { JSONObject(it).apply { getJSONObject("settings").remove("danmakuDensity") }.toString() }
+        assertEquals(DanmakuDensity.NORMAL,LibraryBackup.decode(legacy).settings.danmakuDensity)
+    }
     @Test fun `merge retains newer progress and watched state unless imported progress is newer`() {
         val local=data(); val incoming=data().copy(favorites=listOf(series("2"),series("1")),history=listOf(progress("1",50),progress("2",200)),watched=emptySet(),settings=BackupSettings(480,2f))
         val merged=LibraryBackup.merge(local,incoming,false)

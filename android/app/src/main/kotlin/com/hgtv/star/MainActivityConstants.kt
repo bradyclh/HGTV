@@ -193,8 +193,9 @@ internal const val MENU_ROW_SPEED=1
 internal const val MENU_ROW_FRAME=2
 internal const val MENU_ROW_DANMAKU=3
 internal const val MENU_ROW_DANMAKU_SPEED=4
-internal const val MENU_ROW_SCALE=5
-internal const val MENU_ROW_ALPHA=6
+internal const val MENU_ROW_DANMAKU_DENSITY=5
+internal const val MENU_ROW_SCALE=6
+internal const val MENU_ROW_ALPHA=7
 
 /**
  * 「定时」那一行的下标。

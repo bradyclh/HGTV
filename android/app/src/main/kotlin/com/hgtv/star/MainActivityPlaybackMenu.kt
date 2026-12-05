@@ -94,6 +94,13 @@ internal fun MainActivity.showPlaybackMenu(focusRow: Int=0,focusChoice: Int=-1) 
                 menu.select(MENU_ROW_DANMAKU_SPEED,index); updatePlaybackText()
             }
         })
+        // 同屏密度：稀疏只用一半轨道、挤不下就跳过；密集多等一会儿也尽量都显示。
+        .addRow("同屏密度",DanmakuDensity.entries.mapIndexed { index,option ->
+            PlaybackMenu.Choice(option.label,option==library.danmakuDensity) {
+                library.danmakuDensity=option; danmakuView?.crowd=option
+                menu.select(MENU_ROW_DANMAKU_DENSITY,index); updatePlaybackText()
+            }
+        })
         .addSlider("弹幕大小",DanmakuStyle.SCALE_MIN,DanmakuStyle.SCALE_MAX,DanmakuStyle.SCALE_STEP,library.danmakuScale) { value ->
             library.danmakuScale=value; danmakuView?.textScale=value
         }
