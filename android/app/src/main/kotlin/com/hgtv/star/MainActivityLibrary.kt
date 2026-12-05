@@ -143,6 +143,34 @@ internal fun <T> MainActivity.work(action: ()->T,done: (T)->Unit,failed: (Throwa
         }
     }
 }
+/**
+ * 首次进分类 / 榜单页、内容还没到时的骨架卡（设计稿 ⑥）：两排与栅格真卡**同尺寸**的凹槽色占位，
+ * 取代一行「正在加载…」——内容落地时版面不跳，用户也看得出「这里马上会有六列剧」。
+ * 骨架不可聚焦、不进无障礙树（读屏只读那句说明）；低内存设备不做呼吸动画。
+ */
+internal fun MainActivity.skeletonGrid(parent: LinearLayout) {
+    val gap=dp(6)
+    val width=((gridContentWidth()-gap*(GRID_COLUMNS-1))/GRID_COLUMNS).toInt()
+    val inner=width-dp(2*TvStyle.SOFT_BAND+8)
+    val posterHeight=(inner/TvStyle.POSTER_ASPECT).toInt()
+    val grid=column().apply { contentDescription="正在加载…"; setPadding(dp(2),dp(TvStyle.SOFT_BAND),dp(2),0) }
+    fun block(color: Int,radius: Int)=android.graphics.drawable.GradientDrawable().apply { setColor(color); cornerRadius=dp(radius).toFloat() }
+    repeat(2) { rowIndex ->
+        val line=row().apply { importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
+        repeat(GRID_COLUMNS) { column ->
+            val card=column().apply { setPadding(dp(TvStyle.SOFT_BAND+4),dp(TvStyle.SOFT_BAND+4),dp(TvStyle.SOFT_BAND+4),dp(TvStyle.SOFT_BAND)) }
+            card.addView(View(this).apply { background=block(TvStyle.well,TvStyle.RADIUS_CARD) },lp(-1,posterHeight))
+            card.addView(View(this).apply { background=block(TvStyle.well,6) },lp((inner*.8f).toInt(),dp(14)).apply { topMargin=dp(12) })
+            card.addView(View(this).apply { background=block(TvStyle.well,6) },lp((inner*.5f).toInt(),dp(12)).apply { topMargin=dp(8) })
+            line.addView(card,lp(width,-2).apply { if(column<GRID_COLUMNS-1) rightMargin=gap })
+            if(TvStyle.animate) card.animate().setStartDelay((rowIndex*GRID_COLUMNS+column)*60L).alpha(.55f).setDuration(700).withEndAction(object: Runnable {
+                override fun run() { if(card.isAttachedToWindow) card.animate().setStartDelay(0).alpha(if(card.alpha<.8f) 1f else .55f).setDuration(700).withEndAction(this).start() }
+            }).start()
+        }
+        grid.addView(line,lp(-1,-2).apply { bottomMargin=dp(6) })
+    }
+    parent.addView(grid,lp(-1,-2))
+}
 internal fun MainActivity.message(parent: LinearLayout,label: String) { parent.addView(text(label,17f,muted).apply { setPadding(pageBleed(),dp(28),pageBleed(),dp(18)) }) }
 /** 加载失败时的说明 + 「重试」按钮；返回那枚按钮，调用方可以把它接进自己的焦点链。 */
 internal fun MainActivity.error(parent: LinearLayout,problem: Throwable,retry: ()->Unit): TvButton {

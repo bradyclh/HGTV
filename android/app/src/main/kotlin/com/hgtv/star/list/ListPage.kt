@@ -63,6 +63,7 @@ import com.hgtv.star.localItems
 import com.hgtv.star.lp
 import com.hgtv.star.manageHistory
 import com.hgtv.star.message
+import com.hgtv.star.skeletonGrid
 import com.hgtv.star.navEntry
 import com.hgtv.star.navIcons
 import com.hgtv.star.pageBleed
@@ -381,7 +382,7 @@ internal fun MainActivity.showCatalog(load: Boolean=false,focusNav: Boolean=fals
         else if(home) seriesList(body,focusNav,focusType,loading=true)
         else if(stale) seriesList(body,if(holdChip) false else focusNav,focusType,keepScroll=scrollPositions[catalogPageKey])
         else {
-            message(body,"正在加载…")
+            skeletonGrid(body)
             // 加载期间焦点必须有一个**确定的落点**：整页重建之后，刚按下的那枚芯片已经离树，
             // 不管的话系统会把焦点交给新布局里第一个可聚焦控件（页头那排入口 / 芯片）。
             // 点了芯片就把焦点交回那枚芯片（从头到尾不动）；否则落在页头控件上，
