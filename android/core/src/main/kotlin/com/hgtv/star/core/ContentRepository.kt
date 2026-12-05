@@ -458,8 +458,8 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
      * 3. [PROTOCOL_VALUES] 与客户端版本：协议常量，官方 App 也硬编码，
      *    放在最后一层保证 `aid` / `app_name` 不会被档案里的同名值冲掉。
      */
-    private fun deviceValues(versionCode: String, versionName: String): LinkedHashMap<String,String> {
-        val values=LinkedHashMap(deviceProfile())
+    private fun deviceValues(versionCode: String, versionName: String, profile: Map<String,String> = deviceProfile()): LinkedHashMap<String,String> {
+        val values=LinkedHashMap(profile)
         values.putAll(PROTOCOL_VALUES)
         for(key in listOf("version_code","manifest_version_code","update_version_code","pv_player")) values[key]=versionCode
         values["version_name"]=versionName
@@ -1101,16 +1101,21 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
      */
     private fun videoDetailEpisodes(id: String, expectedCount: Int): List<String> {
         var failure: IOException?=null
-        for(host in directoryHosts) {
-            val values=appValues().apply { put("series_id",id) }
+        // 2026-12-05 起这条接口拒绝我们注册出来的设备身份（回 110001「未知异常」、0 集），
+        // 而只带内置档案、不带设备 Cookie 的匿名请求照常给全分集。因此先走匿名，
+        // 失败再退回本机身份（导入了账号凭据的设备身份平台仍可能认）。
+        for(anonymous in listOf(true,false)) for(host in directoryHosts) {
+            val values=(if(anonymous) deviceValues("72232","7.2.2.32",VendorConstants.device) else appValues()).apply { put("series_id",id) }
+            fun Signer.Request.identity()=if(anonymous) this else withSession()
             try {
                 val base="https://$host/novel/player/video_detail/v1/"
                 val post=signer.sign(base,values,JSONObject().toString().toByteArray())
-                val raw=text(post.url,post.withSession()).ifBlank {
-                    val get=signer.sign(base,values); text(get.url,get.withSession())
+                val raw=text(post.url,post.identity()).ifBlank {
+                    val get=signer.sign(base,values); text(get.url,get.identity())
                 }
                 return EpisodeDirectory.parseVideoDetail(raw,expectedCount)
             } catch(e: IOException) {
+                failure?.let(e::addSuppressed)
                 failure=e
             }
         }
