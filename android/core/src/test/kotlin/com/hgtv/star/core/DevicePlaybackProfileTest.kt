@@ -21,6 +21,7 @@ import java.util.zip.GZIPInputStream
 class DevicePlaybackProfileTest {
     private val playerPath = "/novel/player/multi_video_model/player/v1"
     private val tabPath = "/reading/bookapi/video_tab/multi_video_model/v1/"
+    private val singlePath = "/novel/player/video_model/v1/"
     private val registerPath = "/service/2/device_register/"
     private val activatePath = "/service/2/app_alert_check/"
 
@@ -78,14 +79,58 @@ class DevicePlaybackProfileTest {
     }
 
     /** 播放模型优先走 sinfonlinea player/v1：v5 签名、gzip 正文、28 项设备参数并带 klink_egdi，不带 Cookie。 */
-    @Test fun playbackPrefersTheV5PlayerRouteWithTheFullDeviceProfile() {
+    /** 2026-12-03 起优先走现行 App 的单集接口：74732 精简 query、平铺 gzip 正文、`data.video_model`、不带 Cookie。 */
+    @Test fun playbackPrefersTheCurrentAppSingleModelRoute() {
+        val requests = mutableListOf<Request>()
+        val repo = repository { request ->
+            requests += request
+            if (request.url.host == "reading.snssdk.com" && request.url.encodedPath == singlePath)
+                JSONObject().put("code", 0).put("data", JSONObject().put("video_model",
+                    JSONObject(mobileModel("123")).getJSONObject("data").getJSONObject("1004").getJSONObject("123").get("video_model"))).toString()
+            else ""
+        }
+        assertEquals("https://cdn.example.com/123", repo.stream("123").url)
+        val sent = requests.single()
+        assertEquals("POST", sent.method)
+        assertEquals("7.4.7.32", sent.url.queryParameter("version_name"))
+        assertEquals("1111111111111111", sent.url.queryParameter("device_id"))
+        assertEquals("gzip", sent.header("Content-Encoding"))
+        assertNotNull(sent.header("x-medusa"))
+        assertNull(sent.header("Cookie"))
+        val body = okio.Buffer().also { sent.body!!.writeTo(it) }.readByteArray()
+        val json = JSONObject(GZIPInputStream(ByteArrayInputStream(body)).readBytes().toString(Charsets.UTF_8))
+        assertEquals("123", json.getString("video_id"))
+        assertEquals(4, json.getInt("device_level"))
+        assertEquals(4, json.getInt("source"))
+    }
+
+    /** 单集接口按身份分桶，有时只给 bytevc2（电视解不了）：不采用，继续试下一条路由拿 bytevc1。 */
+    @Test fun bytevc2OnlySingleModelFallsThroughToTheNextRoute() {
+        val requests = mutableListOf<Request>()
+        val repo = repository { request ->
+            requests += request
+            when (request.url.encodedPath) {
+                singlePath -> JSONObject().put("code", 0).put("data", JSONObject().put("video_model", JSONObject().put("video_list", JSONArray().put(
+                    JSONObject().put("main_url", "https://cdn.example.com/vc2").put("video_meta", JSONObject().put("definition", "720p").put("codec_type", "bytevc2"))
+                )))).toString()
+                playerPath -> mobileModel("123")
+                else -> ""
+            }
+        }
+        assertEquals("https://cdn.example.com/123", repo.stream("123").url)
+        assertEquals(listOf(singlePath, playerPath), requests.map { it.url.encodedPath }.distinct())
+    }
+
+    /** 单集接口回空时退到 v5 player/v1（完整设备画像）。 */
+    @Test fun emptySingleRouteFallsBackToTheV5PlayerRouteWithTheFullDeviceProfile() {
         val requests = mutableListOf<Request>()
         val repo = repository { request ->
             requests += request
             if (request.url.encodedPath == playerPath) mobileModel("123") else ""
         }
         assertEquals("https://cdn.example.com/123", repo.stream("123").url)
-        val sent = requests.first()
+        assertEquals(singlePath, requests.first().url.encodedPath)
+        val sent = requests.first { it.url.encodedPath == playerPath }
         assertEquals("api5-normal-sinfonlinea.fqnovel.com", sent.url.host)
         assertEquals(playerPath, sent.url.encodedPath)
         assertEquals("POST", sent.method)
@@ -100,7 +145,6 @@ class DevicePlaybackProfileTest {
         val body = okio.Buffer().also { sent.body!!.writeTo(it) }.readByteArray()
         val json = GZIPInputStream(ByteArrayInputStream(body)).readBytes().toString(Charsets.UTF_8)
         assertTrue(json, json.contains("\"mixed_video_id_map\":{\"1004\":[\"123\"]}"))
-        assertEquals(1, requests.size)
     }
 
     /** player/v1 回空时换 v5 签名的 video_tab GET（同样带完整设备参数）。 */
@@ -114,7 +158,7 @@ class DevicePlaybackProfileTest {
             else ""
         }
         assertEquals("https://cdn.example.com/123", repo.stream("123").url)
-        assertEquals(listOf(playerPath, tabPath), requests.map { it.url.encodedPath }.distinct().take(2))
+        assertEquals(listOf(singlePath, playerPath, tabPath), requests.map { it.url.encodedPath }.distinct().take(3))
     }
 
     /** 旧版本存下的身份没有 egdi：首次取地址前补注册一次（带激活），之后不再补。 */

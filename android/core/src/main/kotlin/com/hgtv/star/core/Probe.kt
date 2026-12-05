@@ -253,6 +253,11 @@ fun main(args: Array<String>) {
     feed.forEach { (board,page) -> println("homeFeed ${board.label}: items=${page.items.size}; hasMore=${page.hasMore}; 首部=${page.items.firstOrNull()?.title.orEmpty()}") }
     val detail=repository.detail(args.firstOrNull { it.matches(Regex("[0-9]{1,30}")) } ?: feed.values.firstOrNull()?.items?.firstOrNull()?.id ?: return)
     println("detail=${detail.series.title}; episodes=${detail.episodes.size}")
+    // 跟 App / web 一样先匿名注册：没注册时 v5 播放路由会直接跳过，探测结果不代表实际播放。
+    if(repository.deviceIdentity["device_id"].isNullOrBlank()) {
+        val registered=repository.registerDevice()
+        println("register=${if(registered==null) "failed" else "ok; egdi=${registered.egdi.isNotBlank()}"}")
+    }
     val stream=repository.stream(detail.episodes.first())
     RemoteVideo(repository.http,stream).use { remote ->
         remote.prepare(); val first=remote.read(0,1024*1024)

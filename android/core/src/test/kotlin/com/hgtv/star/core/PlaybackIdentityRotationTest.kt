@@ -44,8 +44,8 @@ class PlaybackIdentityRotationTest {
             if (request.url.host == "api5-normal-hl.fqnovel.com" && request.url.encodedPath == tab) model("123") else ""
         }
         repo.stream("123")
-        // v5 player/v1（sinfonlinea）与 v5 video_tab（sinfonlineb）排在最前，回空后才轮到旧的 video_tab 线路。
-        assertEquals(listOf("api5-normal-sinfonlinea.fqnovel.com", "api5-normal-sinfonlineb.fqnovel.com", "api5-normal-hl.fqnovel.com"), hosts.distinct())
+        // v5 单集（reading.snssdk）、v5 player/v1（sinfonlinea）与 v5 video_tab（sinfonlineb）排在最前，回空后才轮到旧的 video_tab 线路。
+        assertEquals(listOf("reading.snssdk.com", "api5-normal-sinfonlinea.fqnovel.com", "api5-normal-sinfonlineb.fqnovel.com", "api5-normal-hl.fqnovel.com"), hosts.distinct())
         hosts.clear(); now += 1_000
         repo.stream("123")
         assertEquals(listOf("api5-normal-hl.fqnovel.com"), hosts)

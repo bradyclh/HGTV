@@ -140,7 +140,11 @@ internal fun MainActivity.playerFailure(problem: Throwable) {
         addButton(controls,"停止自动重试") { cancelRecovery(); playbackText.text="自动重试已停止，观看位置已保留。" }
         autoRecovery=true; scheduleRecovery()
     }
-    android.util.Log.w("HGTV","Playback failure: ${problem.javaClass.simpleName}"+(if(problem is PlaybackException) " code=${problem.errorCodeName}" else ""))
+    // 只记类别与本地化讯息（去掉网址），排查时不必再猜是取源、分段还是解码出的错。
+    val chain=generateSequence(problem) { it.cause }.take(5).joinToString(" <- ") { cause ->
+        cause.javaClass.simpleName+(cause.message?.replace(Regex("https?://\\S+"),"<url>")?.take(120)?.let { ": $it" } ?: "")
+    }
+    android.util.Log.w("HGTV","Playback failure: $chain"+(if(problem is PlaybackException) " code=${problem.errorCodeName}" else ""))
 }
 internal fun MainActivity.hidePlaybackOverlay() {
     main.removeCallbacks(hideHud)

@@ -390,7 +390,9 @@ internal class Signer(
     private fun medusaV5(url: String, body: ByteArray?, ts: Int, who: Map<String, String>): String {
         val query = sm3(url.substringAfter('?').toByteArray(Charsets.UTF_8))
         val f13 = hashF13(query, body?.let { digest("MD5", it) } ?: ByteArray(16), ts)
-        val flags = hex("4480000000000000")
+        // 2026-12-03（N3urda #179）：现行 App 的信封 flags 在 protobuf f10 与外层都是 8 个零字节；
+        // 旧值 4480000000000000 会让新注册的匿名设备回 HTTP 200 + 0 字节。
+        val flags = ByteArray(8)
         val version = who.getValue("version_name")
         val did = who.getValue("device_id")
         val devType = who.getValue("device_type")
@@ -429,7 +431,7 @@ internal class Signer(
             f(7, version), f(8, "v04.10.03-ml-android"), f(9, 0x040a0300, "sint"),
             f(10, flags), f(12, ts, "sint"), f(13, f13), f(14, query.copyOf(6)),
             f(15, nested), f(16, secToken),
-            f(17, ts, "sint"), f(20, "none"), f(21, 312, "sint"), f(23, env),
+            f(17, ts, "sint"), f(20, "none"), f(21, V5Constants.field21, "sint"), f(23, env),
             f(24, """{"cmr":16777216,"cmr2":16777216,"un_h":11,"vpn":0,"kd":0,"dyn":"","do":1,"tk":true}"""),
         )
         val nonce = rand()

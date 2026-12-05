@@ -333,7 +333,9 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
     /** v5 两条路由的键（不是真实 URL：请求由 `player.MobilePlayerV5` 整个生成，含签名）。 */
     private val V5_PLAYER_ROUTE="v5:player"
     private val V5_TAB_ROUTE="v5:video_tab"
-    private val PLAYBACK_ROUTES=listOf(V5_PLAYER_ROUTE,V5_TAB_ROUTE) + PLAYBACK_HOSTS.map { "https://$it$VIDEO_TAB_PATH" } + listOf(
+    /** 现行 App（7.4.7.32）的单集接口，2026-12-03 起新匿名身份唯一稳定的一条（见 `MobilePlayerV5.requestSingle`）。 */
+    private val V5_SINGLE_ROUTE="v5:single"
+    private val PLAYBACK_ROUTES=listOf(V5_SINGLE_ROUTE,V5_PLAYER_ROUTE,V5_TAB_ROUTE) + PLAYBACK_HOSTS.map { "https://$it$VIDEO_TAB_PATH" } + listOf(
         LEGACY_SINGLE_PATH,
         "/novel/player/multi_video_model/preload/v1/",
         "/novel/player/multi_video_model/default/v1/",
@@ -1297,7 +1299,11 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
         if(!deviceId.matches(Regex("[0-9]{1,30}")) || !iid.matches(Regex("[0-9]{1,30}"))) throw IOException("播放设备尚未注册")
         val cdid=registerProfile["cdid"]?.takeIf { it.isNotBlank() } ?: deviceProfile()["cdid"].orEmpty()
         val egdi=deviceEgdi.takeIf { it.isNotBlank() }
-        val request=if(route==V5_PLAYER_ROUTE) {
+        val request=if(route==V5_SINGLE_ROUTE) {
+            val signed=com.hgtv.star.core.player.MobilePlayerV5.requestSingle(id,deviceId,iid,cdid,clock())
+            Request.Builder().url(signed.url).apply { signed.headers.forEach { (k,v) -> header(k,v) } }
+                .post(signed.body.toRequestBody("application/json; charset=utf-8".toMediaType())).build()
+        } else if(route==V5_PLAYER_ROUTE) {
             val signed=com.hgtv.star.core.player.MobilePlayerV5.request(id,deviceId,iid,cdid,clock(),egdi)
             Request.Builder().url(signed.url).apply { signed.headers.forEach { (k,v) -> header(k,v) } }
                 .post(signed.body.toRequestBody("application/json; charset=utf-8".toMediaType())).build()
@@ -1320,6 +1326,8 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
             "need_mp4_align" to "0","use_os_player" to "0","video_platform" to "1024","source" to "0","from_video_id" to "")
         var failure: IOException?=null
         var allEmpty=true
+        // 只给 bytevc2 的模型（电视解不了）先留着，继续试别的路由；都没有更好的才用它（交给 fallback_api 协商）。
+        var bytevc2Only: JSONObject?=null
         for(base in routes.plan(clock())) {
             // 新路由要 `video_id` 单值；带场景段与旧路径要 `mixed_video_id_map`（1004 = 短剧）。
             val (query,body)=when {
@@ -1328,7 +1336,7 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
                 else -> emptyMap<String,String>() to """{"biz_param":$biz,"mixed_video_id_map":{"1004":["$id"]}}"""
             }
             var empty=false
-            if(base==V5_PLAYER_ROUTE || base==V5_TAB_ROUTE) {
+            if(base==V5_SINGLE_ROUTE || base==V5_PLAYER_ROUTE || base==V5_TAB_ROUTE) {
                 val attempt=runCatching {
                     val response=v5Request(base,id)
                     if(response.isBlank()) { empty=true; throw IOException("播放接口暂不可用（空响应）") }
@@ -1337,7 +1345,12 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
                     if(code!=0) throw IOException("播放接口暂不可用（${code}）")
                     videoModelOf(data,id) ?: throw IOException("播放接口暂不可用（没有播放模型）")
                 }
-                attempt.getOrNull()?.let { routes.success(base,clock()); return PlaybackRound(it,null,false) }
+                val model=attempt.getOrNull()
+                if(model!=null) {
+                    routes.success(base,clock())
+                    if(tvPlayable(model)) return PlaybackRound(model,null,false)
+                    bytevc2Only=bytevc2Only ?: model; allEmpty=false; continue
+                }
                 routes.failed(base,clock(),empty)
                 allEmpty=allEmpty && empty
                 failure=attempt.exceptionOrNull() as? IOException ?: IOException(attempt.exceptionOrNull()?.message ?: "播放接口暂不可用")
@@ -1370,13 +1383,26 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
                 if(code!=0) throw IOException("播放接口暂不可用（${code}）")
                 videoModelOf(data,id) ?: throw IOException("播放接口暂不可用（没有播放模型）")
             }
-            attempt.getOrNull()?.let { routes.success(base,clock()); return PlaybackRound(it,null,false) }
+            val model=attempt.getOrNull()
+            if(model!=null) {
+                routes.success(base,clock())
+                if(tvPlayable(model)) return PlaybackRound(model,null,false)
+                bytevc2Only=bytevc2Only ?: model; allEmpty=false; continue
+            }
             routes.failed(base,clock(),empty)
             allEmpty=allEmpty && empty
             failure=attempt.exceptionOrNull() as? IOException ?: IOException(attempt.exceptionOrNull()?.message ?: "播放接口暂不可用")
         }
+        bytevc2Only?.let { return PlaybackRound(it,null,false) }
         return PlaybackRound(null,failure,allEmpty)
     }
+    /**
+     * 模型里是否有电视能解的档位（[renditions] 已滤掉 bytevc2）。
+     * 2026-12-05 实测：同一集单集接口按身份分桶，有的身份只拿到 bytevc2，fallback_api 的 codec_type 受签名保护改不动，
+     * 这时换一条路由往往能拿到 bytevc1 / H.264。只带 fallback_api、没有 video_list 的旧形态照旧当作可用。
+     */
+    private fun tvPlayable(model: JSONObject): Boolean =
+        (model.opt("video_list")==null) || renditions(model).isNotEmpty()
     /**
      * 从播放接口响应里取出 `video_model`：新路由在 `data.video_model`，
      * video_tab 在 `data.video_model_data[<vid>].video_model`，

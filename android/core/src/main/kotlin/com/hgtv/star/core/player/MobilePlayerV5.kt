@@ -85,6 +85,50 @@ object MobilePlayerV5 {
         )
     }
 
+    /** 现行 App（7.4.7.32）的单集播放接口；host 是官方默认的 reading.snssdk.com。 */
+    const val SINGLE_ENDPOINT = "https://reading.snssdk.com/novel/player/video_model/v1/"
+
+    /**
+     * 现行 App 的单集播放请求（2026-12-03，移植自 N3urda/hongguoTV dbfd9254 / b993185f，GPL-3.0）。
+     *
+     * 2026-12-02 起批量 `multi_video_model` 系列与 video_tab 对新注册匿名设备一律 200 + 0 字节；
+     * 官方 App 改用 `POST /novel/player/video_model/v1/`，正文是平铺的 gzip JSON（单个 video_id、
+     * device_level 4、source 4），query 是 74732 版的精简设备参数，不带 Cookie。
+     * 配合信封 flags 全零与 field21=369，新注册的匿名身份即可取得 `data.video_model`。
+     */
+    @JvmStatic @JvmOverloads
+    fun requestSingle(
+        id: String,
+        deviceId: String,
+        iid: String,
+        cdid: String,
+        now: Long,
+        endpoint: String = SINGLE_ENDPOINT,
+    ): Request {
+        require(listOf(id, deviceId, iid).all { it.matches(Regex("[0-9]{1,30}")) })
+        val query = linkedMapOf(
+            "aid" to "8662", "app_name" to "novelread",
+            "version_code" to "74732", "version_name" to "7.4.7.32", "update_version_code" to "74732",
+            "manifest_version_code" to "74732", "os" to "android", "ssmix" to "a",
+            "channel" to "update_64", "device_platform" to "android", "device_type" to "25053RT47C",
+            "device_brand" to "Redmi", "os_version" to "16", "os_api" to "36",
+            "ac" to "wifi", "language" to "zh", "host_abi" to "arm64-v8a",
+            "iid" to iid, "cdid" to cdid, "device_id" to deviceId,
+        )
+        val payload = JSONObject()
+            .put("video_id", id).put("video_id_type", 0).put("device_level", 4)
+            .put("need_all_video_definition", true).put("need_mp4_align", false)
+            .put("use_os_player", false).put("video_platform", 1024)
+            .put("source", 4).put("from_video_id", "")
+        val output = ByteArrayOutputStream()
+        GZIPOutputStream(output).use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+        val body = output.toByteArray()
+        val signed = signer.signPlayback(endpoint, query, body, now)
+        val headers = signed.headers + mapOf("User-Agent" to "okhttp/4.12.0",
+            "Accept" to "application/json", "Content-Encoding" to "gzip")
+        return Request(signed.url, headers, body)
+    }
+
     @JvmStatic @JvmOverloads
     fun request(
         id: String,
