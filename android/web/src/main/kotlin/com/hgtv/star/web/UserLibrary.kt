@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hgtv.star.web
 
+import com.hgtv.star.core.LibraryRules
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -21,7 +22,7 @@ import java.security.MessageDigest
  */
 class UserLibrary(private val dir: File) {
     private val cache = HashMap<String, JSONObject>()
-    private val idPattern = Regex("[0-9]{1,30}")
+    private val idPattern = LibraryRules.SERIES_ID
 
     fun get(email: String): JSONObject = synchronized(this) { JSONObject(load(email).toString()) }
 
@@ -36,8 +37,7 @@ class UserLibrary(private val dir: File) {
 
     fun putFavorite(email: String, series: JSONObject) = update(email) { doc ->
         val clean = cleanSeries(series) ?: return@update
-        val rest = doc.getJSONArray("favorites").objects().filter { it.optString("id") != clean.optString("id") }
-        doc.put("favorites", JSONArray(listOf(clean) + rest.take(MAX_FAVORITES - 1)))
+        doc.put("favorites", JSONArray(LibraryRules.unionFirst(listOf(clean), doc.getJSONArray("favorites").objects(), MAX_FAVORITES) { it.optString("id") }))
     }
 
     fun deleteFavorite(email: String, id: String) = update(email) { doc ->
@@ -58,10 +58,8 @@ class UserLibrary(private val dir: File) {
             for (id in incoming.keySet()) incoming.optJSONObject(id)?.let { cleanProgress(id, it) }?.let { mergeProgress(progress, id, it) }
         }
         local.optJSONArray("favorites")?.let { incoming ->
-            val current = doc.getJSONArray("favorites").objects()
-            val seen = current.map { it.optString("id") }.toMutableSet()
-            val added = incoming.objects().mapNotNull(::cleanSeries).filter { seen.add(it.optString("id")) }
-            doc.put("favorites", JSONArray((current + added).take(MAX_FAVORITES)))
+            val merged = LibraryRules.unionFirst(doc.getJSONArray("favorites").objects(), incoming.objects().mapNotNull(::cleanSeries), MAX_FAVORITES) { it.optString("id") }
+            doc.put("favorites", JSONArray(merged))
         }
         if (doc.optLong("settingsAt") == 0L) local.optJSONObject("settings")?.let { doc.put("settings", cleanSettings(it)).put("settingsAt", System.currentTimeMillis()) }
     }
@@ -99,21 +97,22 @@ class UserLibrary(private val dir: File) {
         val watched = linkedSetOf<Int>()
         old?.optJSONArray("watched")?.let { list -> (0 until list.length()).forEach { watched += list.optInt(it) } }
         entry.optJSONArray("watched")?.let { list -> (0 until list.length()).forEach { watched += list.optInt(it) } }
-        val newer = if (old == null || entry.optLong("at") >= old.optLong("at")) entry else old
+        val newer = if (LibraryRules.replaces(old?.optLong("at"), entry.optLong("at"))) entry else old!!
         newer.put("watched", JSONArray(watched.toList().takeLast(MAX_WATCHED)))
         progress.put(id, newer)
         // 紀錄太多時丟掉最久沒看的。
         if (progress.length() > MAX_PROGRESS) {
-            progress.keySet().sortedBy { progress.optJSONObject(it)?.optLong("at") ?: 0 }.take(progress.length() - MAX_PROGRESS).forEach(progress::remove)
+            val keep = LibraryRules.mostRecent(progress.keySet(), MAX_PROGRESS) { progress.optJSONObject(it)?.optLong("at") ?: 0 }.toSet()
+            progress.keySet().filter { it !in keep }.forEach(progress::remove)
         }
     }
 
     private fun cleanSeries(series: JSONObject): JSONObject? {
         val id = series.optString("id")
         if (!id.matches(idPattern)) return null
-        return JSONObject().put("id", id).put("title", series.optString("title").take(200))
-            .put("cover", series.optString("cover").take(1000).takeIf { it.startsWith("https://") }.orEmpty())
-            .put("badge", series.optString("badge").take(50))
+        return JSONObject().put("id", id).put("title", LibraryRules.cleanText(series.optString("title"), 200))
+            .put("cover", LibraryRules.cleanCover(series.optString("cover")))
+            .put("badge", LibraryRules.cleanText(series.optString("badge"), 50))
     }
 
     private fun cleanProgress(id: String, entry: JSONObject): JSONObject? {

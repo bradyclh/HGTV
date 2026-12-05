@@ -26,13 +26,10 @@ data class BackupData(val favorites: List<Series>,val history: List<BackupProgre
 
 object LibraryBackup {
     const val MAX_BYTES=2*1024*1024
-    private val idPattern=Regex("[0-9]{1,30}")
+    private val idPattern=LibraryRules.SERIES_ID
     private fun id(value: String)=value.also { require(idPattern.matches(it)) { "劇集標識無效" } }
-    private fun cleanCover(value: String): String=runCatching {
-        val uri=URI(value); val host=uri.host.orEmpty().lowercase()
-        value.takeIf { it.length<=2048 && uri.scheme=="https" && uri.userInfo==null && host.isNotEmpty() && !host.contains(':') && !host.matches(Regex("[0-9.]+")) && host!="localhost" && !host.endsWith(".local") && !host.endsWith(".lan") && value.none(Char::isISOControl) }.orEmpty()
-    }.getOrDefault("")
-    private fun cleanText(value: String,max: Int)=value.map { if(it.isISOControl()) ' ' else it }.joinToString("").take(max)
+    private fun cleanCover(value: String)=LibraryRules.cleanCover(value)
+    private fun cleanText(value: String,max: Int)=LibraryRules.cleanText(value,max)
     fun seriesJson(series: Series)=series.copy(title=cleanText(series.title,200),cover=cleanCover(series.cover),description="",badge=cleanText(series.badge,100),tags=cleanText(series.tags,200)).toJson()
     fun encode(data: BackupData): String {
         val result=JSONObject().put("format","hgtv.library").put("version",1).put("createdAt",System.currentTimeMillis())
@@ -105,18 +102,18 @@ object LibraryBackup {
     }
     /** Existing favorites stay first; only newer imported progress replaces a local record. */
     fun merge(local: BackupData,incoming: BackupData,restoreSettings: Boolean): BackupData {
-        val favorites=(local.favorites+incoming.favorites).distinctBy { it.id }.take(500)
+        val favorites=LibraryRules.unionFirst(local.favorites,incoming.favorites,500) { it.id }
         val records=local.history.associateBy { it.series.id }.toMutableMap()
         val watched=local.watched.toMutableSet()
         incoming.history.forEach { candidate ->
             val id=candidate.series.id; val prior=records[id]
-            if(prior==null || candidate.updatedAt>prior.updatedAt) {
+            if(LibraryRules.replaces(prior?.updatedAt,candidate.updatedAt)) {
                 records[id]=candidate
                 if(id in incoming.watched) watched.add(id) else watched.remove(id)
             }
         }
         incoming.watched.filter { id -> id !in records && local.favorites.none { it.id==id } }.forEach { watched.add(it) }
-        val history=records.values.sortedByDescending { it.updatedAt }.take(200)
+        val history=LibraryRules.mostRecent(records.values,200) { it.updatedAt }
         val retained=(favorites.map { it.id }+history.map { it.series.id }).toSet()
         return BackupData(favorites,history,watched.intersect(retained).take(500).toSet(),(local.searches+incoming.searches).distinct().take(20),if(restoreSettings) incoming.settings else local.settings,(local.later+incoming.later).distinctBy { it.id }.take(100),(local.hidden+incoming.hidden).take(500).toSet())
     }

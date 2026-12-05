@@ -75,4 +75,12 @@ class UserLibraryTest {
         assertEquals("7", reopened.get(alice).getJSONArray("favorites").getJSONObject(0).getString("id"))
         assertTrue(dir.listFiles()!!.none { it.name.contains("alice") })  // 檔名是雜湊，不含 email
     }
+
+    /** 封面網址與電視備份同一套清理規則（core 的 LibraryRules）：內網位址不收。 */
+    @Test fun coversPointingAtThePrivateNetworkAreDropped() {
+        val dir = java.nio.file.Files.createTempDirectory("hgtv-lib").toFile()
+        val library = UserLibrary(dir)
+        library.putFavorite("a@example.com", JSONObject().put("id", "9").put("title", "t").put("cover", "https://192.168.1.1/x.jpg"))
+        assertEquals("", library.get("a@example.com").getJSONArray("favorites").getJSONObject(0).getString("cover"))
+    }
 }
