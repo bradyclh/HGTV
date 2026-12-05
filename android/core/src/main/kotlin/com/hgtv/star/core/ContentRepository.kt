@@ -1286,15 +1286,21 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
         if(round.model==null && round.allEmpty) {
             synchronized(playbackIdentityLock) { if(identityGeneration==generation) emptyPlaybackRounds++ }
             if(rotatePlaybackIdentity(generation)) round=playbackRound(id,current().first)
+        } else if(round.model!=null && !round.playable) {
+            // 2026-12-05：身分被分到「只給 bytevc2」的桶，每條路由都是電視解不了的模型；
+            // 新註冊的身分同一集拿得到 bytevc1。換一台再試一輪，新的也不行就照舊交出 bytevc2 模型（會報畫質錯誤）。
+            // 冷卻沿用 [rotatePlaybackIdentity]：下面不重設 rotationResult，免得每一集都重新註冊。
+            if(rotatePlaybackIdentity(generation)) playbackRound(id,current().first).takeIf { it.model!=null && it.playable }?.let { round=it }
         }
         round.model?.let { model ->
-            synchronized(playbackIdentityLock) { emptyPlaybackRounds=0; rotationResult=null }
+            synchronized(playbackIdentityLock) { emptyPlaybackRounds=0; if(round.playable) rotationResult=null }
             return model
         }
         if(!round.allEmpty) synchronized(playbackIdentityLock) { emptyPlaybackRounds=0 }
         throw round.failure ?: IOException("播放介面暫不可用")
     }
-    private class PlaybackRound(val model: JSONObject?, val failure: IOException?, val allEmpty: Boolean)
+    /** [playable]：[model] 裡有電視能解的檔位（false = 只有 bytevc2，見 [tvPlayable]）。 */
+    private class PlaybackRound(val model: JSONObject?, val failure: IOException?, val allEmpty: Boolean, val playable: Boolean = model!=null)
     /**
      * 发一次 v5 播放请求（[V5_PLAYER_ROUTE] 是 gzip POST，[V5_TAB_ROUTE] 是无正文 GET），返回响应正文。
      * 只用匿名注册身份 + v5 签名头，**不带 Cookie**（官方 v5 形态如此）；还没注册过身份时直接失败。
@@ -1398,7 +1404,7 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
             allEmpty=allEmpty && empty
             failure=attempt.exceptionOrNull() as? IOException ?: IOException(attempt.exceptionOrNull()?.message ?: "播放介面暫不可用")
         }
-        bytevc2Only?.let { return PlaybackRound(it,null,false) }
+        bytevc2Only?.let { return PlaybackRound(it,null,false,playable=false) }
         return PlaybackRound(null,failure,allEmpty)
     }
     /**
@@ -1437,7 +1443,7 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
         // video_tab 的模型直接带 `video_list`（数组）；旧接口只给 `fallback_api`，要再取一次清单。
         val direct=renditions(model)
         if(direct.isNotEmpty()) return pick(direct,maxQuality)
-        val raw=model.opt("fallback_api")
+        val raw=model.opt("fallback_api") ?: throw IOException(if(model.has("video_list")) "沒有電視可播放的畫質，請稍後再試或選擇其他劇集" else "沒有播放資源")
         val fallback=when(raw) { is JSONObject -> raw.str("fallback_api"); is JSONArray -> raw.optString(0); else -> runCatching { JSONObject(raw.toString()).str("fallback_api") }.getOrDefault(raw.toString()) }
         if(!fallback.startsWith("https://")) throw IOException("播放網址格式異常")
         val info=JSONObject(text(fallback)).optJSONObject("video_info")?.optJSONObject("data") ?: throw IOException("沒有播放資源")

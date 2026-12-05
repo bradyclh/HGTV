@@ -29,9 +29,9 @@ class PlaybackIdentityRotationTest {
         deviceIdentity = mapOf("device_id" to "1111111111111111", "iid" to "2222222222222222")
     }
 
-    private fun model(vid: String) = JSONObject().put("code", 0).put("data", JSONObject().put("video_model_data",
+    private fun model(vid: String, codec: String = "bytevc1") = JSONObject().put("code", 0).put("data", JSONObject().put("video_model_data",
         JSONObject().put(vid, JSONObject().put("video_model", JSONObject().put("video_list", JSONArray().put(
-            JSONObject().put("main_url", "https://cdn.example.com/$vid").put("video_meta", JSONObject().put("definition", "720p").put("codec_type", "bytevc1"))
+            JSONObject().put("main_url", "https://cdn.example.com/$vid").put("video_meta", JSONObject().put("definition", "720p").put("codec_type", codec))
         )).toString())))).toString()
 
     private fun registration(n: Int) = """{"device_id_str":"700000000000000$n","install_id_str":"800000000000000$n"}"""
@@ -123,6 +123,50 @@ class PlaybackIdentityRotationTest {
         assertThrows(IOException::class.java) { repo.stream("123") }
         assertEquals(1, registrations)
         now += 60_000
+        assertThrows(IOException::class.java) { repo.stream("123") }
+        assertEquals(2, registrations)
+    }
+
+    /**
+     * 2026-12-05：身分被分到「只給 bytevc2」的桶，每條路由都拿到電視解不了的模型，
+     * 電視顯示「沒有電視可播放的畫質」。新註冊的身分同一集拿得到 bytevc1：這種一輪也要換身分。
+     */
+    @Test fun bytevc2OnlyRoundRotatesToAFreshIdentity() {
+        var registrations = 0
+        val repo = repository { request ->
+            when {
+                request.url.encodedPath == registerPath -> registration(++registrations)
+                request.url.encodedPath != tab -> ""
+                request.url.queryParameter("device_id") == "7000000000000001" -> model("123")
+                else -> model("123", "bytevc2")
+            }
+        }
+        repo.deviceEgdi = "egdi-old"  // 電視上的身分早有 egdi，不會觸發「補註冊」
+        repo.onIdentityRotated = { _, _ -> }
+        assertEquals("https://cdn.example.com/123", repo.stream("123").url)
+        assertEquals(1, registrations)
+        assertEquals("7000000000000001", repo.deviceIdentity["device_id"])
+    }
+
+    /** 新身分也只給 bytevc2：照樣報「沒有電視可播放的畫質」，且冷卻內不再換（不連續狂註冊）。 */
+    @Test fun bytevc2OnlyRotationRespectsTheCooldown() {
+        var registrations = 0
+        val repo = repository { request ->
+            when (request.url.encodedPath) {
+                // 真的註冊會給 klink_egdi；沒給的話下一次會走「舊身分補註冊」，測不到冷卻。
+                registerPath -> registration(++registrations).replace("}", ""","klink_egdi":"egdi-$registrations"}""")
+                tab -> model("123", "bytevc2")
+                else -> ""
+            }
+        }
+        repo.deviceEgdi = "egdi-old"
+        repo.onIdentityRotated = { _, _ -> }
+        assertThrows(IOException::class.java) { repo.stream("123") }
+        assertEquals(1, registrations)
+        now += 60_000
+        assertThrows(IOException::class.java) { repo.stream("123") }
+        assertEquals(1, registrations)
+        now += 600_000
         assertThrows(IOException::class.java) { repo.stream("123") }
         assertEquals(2, registrations)
     }
