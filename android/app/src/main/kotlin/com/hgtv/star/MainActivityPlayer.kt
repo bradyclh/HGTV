@@ -247,11 +247,14 @@ internal fun MainActivity.playEpisode(index: Int,position: Long=0,autoplay: Bool
     controls.removeAllViews(); controls.visibility=View.GONE; errorCard?.visibility=View.GONE
     syncMediaSession()
     val requestedId=data.episodes[episodeIndex]; val maxQuality=library.maxQuality; val ticket=generation
+    if(avoidCodecsFor!=requestedId) { avoidCodecs=emptySet(); avoidCodecsFor=requestedId }
+    val remembered=codecMemory.get(data.series.title); val avoid=avoidCodecs
     work({
         // 播放用的是**平台注册过的**设备身份（本机随机值已经不再参与签名）：
         // 注册还没落地时先补一次，免得取地址落到内置那份被拉黑的档案上。
         if(!library.device.registered) registerDeviceOnce()
-        prefetched ?: RemoteVideo(repository.http,repository.stream(requestedId,maxQuality)).prepare()
+        // 這個系列上次成功的方式先試；這一集剛解失敗的編碼避開（見 [playerFailure]）。
+        prefetched?.takeIf { it.info.codec !in avoid } ?: RemoteVideo(repository.http,repository.stream(requestedId,maxQuality,remembered,avoid)).prepare()
     }, { remote ->
         video=remote; quality=remote.info.quality
         val p=player ?: run {
@@ -290,6 +293,8 @@ internal fun MainActivity.playEpisode(index: Int,position: Long=0,autoplay: Bool
             override fun onRenderedFirstFrame() {
                 if(active() && firstFrame) {
                     firstFrame=false
+                    // 真的出畫面了才記：取得到地址但解不了的方式不能記成成功。
+                    video?.info?.let { info -> if(info.route.isNotBlank()) codecMemory.record(data.series.title,info.method) }
                     android.util.Log.i("HGTV","Playback first frame episode=${episodeIndex+1} preloaded=${prefetched!=null} reused=$reuse elapsedMs=${android.os.SystemClock.elapsedRealtime()-playbackStarted}")
                 }
             }

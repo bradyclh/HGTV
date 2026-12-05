@@ -426,6 +426,20 @@ class MainActivity: Activity() {
     internal var autoRecovery=false
     internal var startPosition=0L
     internal var retryPosition=0L
+    /**
+     * 每個系列上次放出畫面的取得方式（路由＋編碼），同系列（含不同季）下次先用它，見 [CodecMemory]。
+     * 獨立的小 SharedPreferences 檔：不進備份，換電視重新學一次就好。
+     */
+    internal val codecMemory by lazy {
+        val prefs=getSharedPreferences("native-codec-v1",Context.MODE_PRIVATE)
+        CodecMemory(object: TextStorage {
+            override fun read(): String?=prefs.getString("methods",null)
+            override fun write(value: String) { prefs.edit().putString("methods",value).apply() }
+        })
+    }
+    /** 這一集電視解失敗過的編碼（換集就清空）：自動重取時避開它們，改用另一種編碼。 */
+    internal var avoidCodecs: Set<String> = emptySet()
+    internal var avoidCodecsFor=""
     internal var requestedAutoplay=true
     internal var retryAutoplay=true
     internal var foreground=false

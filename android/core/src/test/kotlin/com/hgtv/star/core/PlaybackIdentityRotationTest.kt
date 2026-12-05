@@ -170,4 +170,53 @@ class PlaybackIdentityRotationTest {
         assertThrows(IOException::class.java) { repo.stream("123") }
         assertEquals(2, registrations)
     }
+
+    /** 同一份模型有兩種編碼：bytevc1 1080P、h264 720P。 */
+    private fun twoCodecs(vid: String) = JSONObject().put("code", 0).put("data", JSONObject().put("video_model_data",
+        JSONObject().put(vid, JSONObject().put("video_model", JSONObject().put("video_list", JSONArray()
+            .put(JSONObject().put("main_url", "https://cdn.example.com/hevc").put("video_meta", JSONObject().put("definition", "1080p").put("codec_type", "bytevc1")))
+            .put(JSONObject().put("main_url", "https://cdn.example.com/avc").put("video_meta", JSONObject().put("definition", "720p").put("codec_type", "h264")))
+        ).toString())))).toString()
+
+    /** 電視解 bytevc1 失敗後帶 avoid 再取：改挑 h264，而且不換身分（不是身分的問題）。 */
+    @Test fun avoidedCodecFallsBackToAnotherCodecWithoutRotatingIdentity() {
+        var registrations = 0
+        val repo = repository { request ->
+            when (request.url.encodedPath) {
+                registerPath -> registration(++registrations)
+                tab -> twoCodecs("123")
+                else -> ""
+            }
+        }
+        repo.deviceEgdi = "egdi-old"
+        repo.onIdentityRotated = { _, _ -> }
+        assertEquals("bytevc1", repo.stream("123").codec)
+        val second = repo.stream("123", avoidCodecs = setOf("bytevc1"))
+        assertEquals("https://cdn.example.com/avc", second.url)
+        assertEquals("h264", second.codec)
+        assertEquals(0, registrations)
+        assertThrows(IOException::class.java) { repo.stream("123", avoidCodecs = setOf("bytevc1", "h264")) }
+        assertEquals(0, registrations)
+    }
+
+    /** 系列記過「h264 放得出來」：上限內有 h264 檔位就優先用它，即使 bytevc1 畫質更高。 */
+    @Test fun rememberedCodecIsPreferred() {
+        val repo = repository { request -> if (request.url.encodedPath == tab) twoCodecs("123") else "" }
+        repo.deviceEgdi = "egdi-old"
+        assertEquals("h264", repo.stream("123", prefer = PlaybackMethod("", "h264")).codec)
+    }
+
+    /** 系列記過成功的路由：那條排第一個試，回傳的方式記著它。 */
+    @Test fun rememberedRouteIsTriedFirst() {
+        val hl = "https://api5-normal-hl.fqnovel.com$tab"
+        val hosts = mutableListOf<String>()
+        val repo = repository { request ->
+            hosts += request.url.host
+            if (request.url.host == "api5-normal-hl.fqnovel.com" && request.url.encodedPath == tab) model("123") else ""
+        }
+        repo.deviceEgdi = "egdi-old"
+        val info = repo.stream("123", prefer = PlaybackMethod(hl, "bytevc1"))
+        assertEquals(listOf("api5-normal-hl.fqnovel.com"), hosts)
+        assertEquals(PlaybackMethod(hl, "bytevc1"), info.method)
+    }
 }

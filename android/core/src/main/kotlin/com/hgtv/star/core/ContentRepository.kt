@@ -47,7 +47,13 @@ data class SearchSuggestion(
 data class RankPosition(val rank: Int?, val heat: String)
 data class ComicRanking(val positions: Map<String,RankPosition>, val totalPages: Int, val updatedText: String)
 data class CatalogPage(val items: List<Series>, val hasMore: Boolean, val ranking: ComicRanking? = null)
-data class StreamInfo(val url: String, val key: ByteArray?, val quality: String)
+/**
+ * 一集的播放地址。[route] / [codec] 是这次实际用的取得方式（见 [PlaybackMethod]），
+ * 放出画面后记进 [CodecMemory]，同系列下次先用它。
+ */
+data class StreamInfo(val url: String, val key: ByteArray?, val quality: String, val route: String = "", val codec: String = "") {
+    val method: PlaybackMethod get() = PlaybackMethod(route,codec)
+}
 class SearchSessionExpiredException: IOException("搜尋結果已過期，請從第 1 頁重新搜尋")
 /**
  * 这个请求需要登录态，而本机还没有可用的凭据（或凭据已失效）。
@@ -1271,7 +1277,8 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
      * 而账号凭据那份整段 cookie 串有 800 多字符，同时塞进 `x-tt-token` 会让请求回空
      *（搜索接口容忍这种写法，播放接口不容忍——真 App 用的是 355 字符的 hex token）。
      */
-    private fun videoModel(id: String): JSONObject {
+    private class ModelHit(val model: JSONObject, val route: String)
+    private fun videoModel(id: String, preferRoute: String?=null, avoid: Set<String> = emptySet()): ModelHit {
         fun current()=synchronized(playbackIdentityLock) { Triple(playbackRoutes,identityGeneration,emptyPlaybackRounds) }
         var (routes,generation,rounds)=current()
         // 旧版本注册的身份没有 klink_egdi（也没激活过）：本进程首次取地址前补注册一次，带上完整画像。
@@ -1282,25 +1289,30 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
         // 前几轮已判定这个身份被挡（当时在冷却里没换成）：这一轮开头先换。
         if((rounds>=IDENTITY_ROTATE_ROUNDS || routes.exhausted(clock())) && rotatePlaybackIdentity(generation))
             current().let { routes=it.first; generation=it.second }
-        var round=playbackRound(id,routes)
+        var round=playbackRound(id,routes,preferRoute,avoid)
         if(round.model==null && round.allEmpty) {
             synchronized(playbackIdentityLock) { if(identityGeneration==generation) emptyPlaybackRounds++ }
-            if(rotatePlaybackIdentity(generation)) round=playbackRound(id,current().first)
-        } else if(round.model!=null && !round.playable) {
+            if(rotatePlaybackIdentity(generation)) round=playbackRound(id,current().first,preferRoute,avoid)
+        } else if(round.model!=null && !round.decodable) {
             // 2026-12-05：身分被分到「只給 bytevc2」的桶，每條路由都是電視解不了的模型；
             // 新註冊的身分同一集拿得到 bytevc1。換一台再試一輪，新的也不行就照舊交出 bytevc2 模型（會報畫質錯誤）。
             // 冷卻沿用 [rotatePlaybackIdentity]：下面不重設 rotationResult，免得每一集都重新註冊。
-            if(rotatePlaybackIdentity(generation)) playbackRound(id,current().first).takeIf { it.model!=null && it.playable }?.let { round=it }
+            // 只因為 [avoid]（電視剛解失敗的編碼）而不可播時不換身分：那不是身分的問題。
+            if(rotatePlaybackIdentity(generation)) playbackRound(id,current().first,preferRoute,avoid).takeIf { it.model!=null && it.playable }?.let { round=it }
         }
         round.model?.let { model ->
-            synchronized(playbackIdentityLock) { emptyPlaybackRounds=0; if(round.playable) rotationResult=null }
-            return model
+            synchronized(playbackIdentityLock) { emptyPlaybackRounds=0; if(round.decodable) rotationResult=null }
+            return ModelHit(model,round.route)
         }
         if(!round.allEmpty) synchronized(playbackIdentityLock) { emptyPlaybackRounds=0 }
         throw round.failure ?: IOException("播放介面暫不可用")
     }
-    /** [playable]：[model] 裡有電視能解的檔位（false = 只有 bytevc2，見 [tvPlayable]）。 */
-    private class PlaybackRound(val model: JSONObject?, val failure: IOException?, val allEmpty: Boolean, val playable: Boolean = model!=null)
+    /**
+     * [playable]：[model] 裡有電視能解、而且不在這次避開名單裡的檔位；
+     * [decodable]：這一輪有沒有任何路由給了電視解得了的檔位（不管避開名單）——false 才是身分被分到 bytevc2 桶。
+     */
+    private class PlaybackRound(val model: JSONObject?, val failure: IOException?, val allEmpty: Boolean,
+        val playable: Boolean = model!=null, val decodable: Boolean = playable, val route: String = "")
     /**
      * 发一次 v5 播放请求（[V5_PLAYER_ROUTE] 是 gzip POST，[V5_TAB_ROUTE] 是无正文 GET），返回响应正文。
      * 只用匿名注册身份 + v5 签名头，**不带 Cookie**（官方 v5 形态如此）；还没注册过身份时直接失败。
@@ -1330,7 +1342,7 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
         }
     }
     /** 按 [routes] 的排程把路径试一遍，第一个给得出 `video_model` 的就用；每条的结果记回健康度。 */
-    private fun playbackRound(id: String, routes: PlaybackRoutes): PlaybackRound {
+    private fun playbackRound(id: String, routes: PlaybackRoutes, preferRoute: String?=null, avoid: Set<String> = emptySet()): PlaybackRound {
         val biz="""{"detail_page_version":0,"device_level":3,"disable_digg_stat":false,"need_all_video_definition":true,"need_mp4_align":false,"use_os_player":false,"use_server_dns":false,"video_platform":1024}"""
         // 2026-11-02 起官方 App 改用 GET video_tab（见 [VIDEO_TAB_PATH]），参数全走 query，缺一个就回 `100103`。
         val tabQuery=mapOf("video_id" to id,"video_id_type" to "0","device_level" to "1","need_all_video_definition" to "1",
@@ -1338,8 +1350,11 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
         var failure: IOException?=null
         var allEmpty=true
         // 只给 bytevc2 的模型（电视解不了）先留着，继续试别的路由；都没有更好的才用它（交给 fallback_api 协商）。
-        var bytevc2Only: JSONObject?=null
-        for(base in routes.plan(clock())) {
+        var bytevc2Only: JSONObject?=null; var bytevc2Route: String?=null
+        // 這個系列上次成功的路由排到最前（它還在冷卻裡就照原排程）。
+        val plan=routes.plan(clock()).let { planned -> if(preferRoute!=null && preferRoute in planned) listOf(preferRoute)+(planned-preferRoute) else planned }
+        var decodable=false
+        for(base in plan) {
             // 新路由要 `video_id` 单值；带场景段与旧路径要 `mixed_video_id_map`（1004 = 短剧）。
             val (query,body)=when {
                 base.endsWith(VIDEO_TAB_PATH) -> tabQuery to null
@@ -1359,8 +1374,9 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
                 val model=attempt.getOrNull()
                 if(model!=null) {
                     routes.success(base,clock())
-                    if(tvPlayable(model)) return PlaybackRound(model,null,false)
-                    bytevc2Only=bytevc2Only ?: model; allEmpty=false; continue
+                    if(tvPlayable(model,avoid)) return PlaybackRound(model,null,false,route=base)
+                    decodable=decodable || tvPlayable(model)
+                    bytevc2Only=bytevc2Only ?: model; bytevc2Route=bytevc2Route ?: base; allEmpty=false; continue
                 }
                 routes.failed(base,clock(),empty)
                 allEmpty=allEmpty && empty
@@ -1397,14 +1413,15 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
             val model=attempt.getOrNull()
             if(model!=null) {
                 routes.success(base,clock())
-                if(tvPlayable(model)) return PlaybackRound(model,null,false)
-                bytevc2Only=bytevc2Only ?: model; allEmpty=false; continue
+                if(tvPlayable(model,avoid)) return PlaybackRound(model,null,false,route=base)
+                decodable=decodable || tvPlayable(model)
+                bytevc2Only=bytevc2Only ?: model; bytevc2Route=bytevc2Route ?: base; allEmpty=false; continue
             }
             routes.failed(base,clock(),empty)
             allEmpty=allEmpty && empty
             failure=attempt.exceptionOrNull() as? IOException ?: IOException(attempt.exceptionOrNull()?.message ?: "播放介面暫不可用")
         }
-        bytevc2Only?.let { return PlaybackRound(it,null,false,playable=false) }
+        bytevc2Only?.let { return PlaybackRound(it,null,false,playable=false,decodable=decodable,route=bytevc2Route.orEmpty()) }
         return PlaybackRound(null,failure,allEmpty)
     }
     /**
@@ -1412,8 +1429,8 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
      * 2026-12-05 实测：同一集单集接口按身份分桶，有的身份只拿到 bytevc2，fallback_api 的 codec_type 受签名保护改不动，
      * 这时换一条路由往往能拿到 bytevc1 / H.264。只带 fallback_api、没有 video_list 的旧形态照旧当作可用。
      */
-    private fun tvPlayable(model: JSONObject): Boolean =
-        (model.opt("video_list")==null) || renditions(model).isNotEmpty()
+    private fun tvPlayable(model: JSONObject, avoid: Set<String> = emptySet()): Boolean =
+        (model.opt("video_list")==null) || renditions(model).any { it.codec !in avoid }
     /**
      * 从播放接口响应里取出 `video_model`：新路由在 `data.video_model`，
      * video_tab 在 `data.video_model_data[<vid>].video_model`，
@@ -1437,9 +1454,17 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
         is String -> runCatching { JSONObject(value) }.getOrNull()
         else -> null
     }
-    fun stream(id: String, maxQuality: Int = 1080): StreamInfo {
+    /**
+     * 取一集的播放地址。
+     *
+     * [prefer]：這個系列上次放出畫面的方式（[CodecMemory]），先試那條路由、同畫質上限內優先挑那種編碼；
+     * [avoidCodecs]：電視剛剛解失敗的編碼，這次不選（自動換另一種編碼重試，見電視端 playerFailure）。
+     */
+    fun stream(id: String, maxQuality: Int = 1080, prefer: PlaybackMethod? = null, avoidCodecs: Set<String> = emptySet()): StreamInfo {
         require(id.matches(Regex("[0-9]{1,30}")))
-        val model=videoModel(id)
+        val hit=videoModel(id,prefer?.route?.takeIf { it.isNotBlank() },avoidCodecs)
+        val model=hit.model
+        fun pick(rows: List<Rendition>, maxQuality: Int)=pick(rows,maxQuality,hit.route,prefer?.codec,avoidCodecs)
         // video_tab 的模型直接带 `video_list`（数组）；旧接口只给 `fallback_api`，要再取一次清单。
         val direct=renditions(model)
         if(direct.isNotEmpty()) return pick(direct,maxQuality)
@@ -1450,7 +1475,7 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
         if(info.optJSONObject("video_list")==null && info.optJSONArray("video_list")==null) throw IOException("沒有可用畫質")
         return pick(renditions(info),maxQuality)
     }
-    private class Rendition(val quality: Int, val url: String, val key: ByteArray?)
+    private class Rendition(val quality: Int, val url: String, val key: ByteArray?, val codec: String = "")
     /**
      * 解析一份清晰度清单：`video_list` 可能是对象（旧 `fallback_api` 形态，字段平铺）
      * 或数组（video_tab 形态，编码与尺寸在 `video_meta`、密钥在 `encrypt_info.spade_a`）。
@@ -1481,15 +1506,18 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
                 if(key==null && encryption!=null && encryption.opt("encrypt") !in listOf(false,0,"0","false")) return@runCatching null
                 val quality=qualityNumber(o.str("quality_desc").ifEmpty { meta?.str("definition").orEmpty() }.ifEmpty { o.str("height") }
                     .ifEmpty { o.str("vheight") }.ifEmpty { meta?.str("vheight").orEmpty() }.ifEmpty { o.str("quality") }.ifEmpty { name })
-                Rendition(quality,url,key)
+                Rendition(quality,url,key,codec)
             }.getOrNull()
         }
     }
-    private fun pick(rows: List<Rendition>, maxQuality: Int): StreamInfo {
-        val sorted=rows.sortedByDescending { it.quality }
+    private fun pick(rows: List<Rendition>, maxQuality: Int, route: String, preferCodec: String?, avoid: Set<String>): StreamInfo {
+        val allowed=rows.filter { it.codec !in avoid }
+        // 上次成功的編碼在畫質上限內有檔位就用它；沒有就照常按畫質挑。
+        val preferred=allowed.filter { preferCodec!=null && it.codec==preferCodec }.takeIf { list -> list.any { it.quality<=maxQuality } }
+        val sorted=(preferred ?: allowed).sortedByDescending { it.quality }
         val selected=sorted.firstOrNull { it.quality<=maxQuality } ?: sorted.lastOrNull() ?: throw IOException("沒有電視可播放的畫質，請稍後再試或選擇其他劇集")
         val quality=if(selected.quality>0) "${selected.quality}P"+(if(selected.quality>maxQuality) "（相容資源）" else "") else "自動"
-        return StreamInfo(selected.url,selected.key,quality)
+        return StreamInfo(selected.url,selected.key,quality,route,selected.codec)
     }
     /**
      * 取一集的弹幕，也就是「原 App」播放时看到的同一份数据。

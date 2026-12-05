@@ -104,7 +104,7 @@ internal fun MainActivity.maybePrefetch() {
             // 与 [playEpisode] 同一道门槛：预取也是取播放地址，同样按注册设备来。
             if(!library.device.registered) { registerDeviceOnce(); source.inheritDevice(repository) }
             val prepared=scope.run {
-                RemoteVideo(http,source.stream(id,quality)).also { remote=it; it.warm() }
+                RemoteVideo(http,source.stream(id,quality,detail?.series?.title?.let(codecMemory::get))).also { remote=it; it.warm() }
             }
             if(preparedNext.complete(ticket,key,prepared)) android.util.Log.i("HGTV","Next episode prepared near end")
         } catch(_: Exception) { remote?.close() }
@@ -122,8 +122,22 @@ internal fun MainActivity.scheduleRecovery() {
     retryPending=true; main.postDelayed(retryRunnable,delay)
 }
 internal fun MainActivity.playerFailure(problem: Throwable) {
+    val failedCodec=video?.info?.codec.orEmpty()
     retryPosition=currentPosition().coerceAtLeast(0); retryAutoplay=requestedAutoplay && !sleepStopped
     saveProgress(); cancelRecovery(); cancelPrefetch()
+    // 播放器解不了這種編碼（取地址成功、解碼失敗）：先別出錯誤卡，避開它自動換另一種編碼再取一次。
+    // 每種編碼每集只試一次；全部試完，取地址那裡就會報「沒有電視可播放的畫質」，照常出錯誤卡。
+    val decodeKind=PlaybackFailure.classify(problem,(problem as? PlaybackException)?.errorCode).kind
+    if(problem is PlaybackException && decodeKind in setOf(FailureKind.DECODE,FailureKind.CODEC) && failedCodec.isNotBlank() && failedCodec !in avoidCodecs) {
+        detail?.let { data ->
+            if(codecMemory.get(data.series.title)?.codec==failedCodec) codecMemory.forget(data.series.title)
+            avoidCodecsFor=data.episodes[episodeIndex]
+        }
+        avoidCodecs=avoidCodecs+failedCodec
+        android.util.Log.w("HGTV","Decoder failed on $failedCodec (${problem.errorCodeName}); retrying with another codec, avoiding $avoidCodecs")
+        playEpisode(episodeIndex,retryPosition,retryAutoplay,recovering=true)
+        return
+    }
     // 无感切集留下的两个尾巴：缓冲指示要恢复，上一集的视频与传输要收掉（这一集已经出错，不会再出画面了）。
     restoreBufferingUi(); retirePreviousEpisode()
     playError=true; player?.pause(); progressBar.visibility=View.GONE; hud.visibility=View.GONE; controls.removeAllViews(); controls.visibility=View.VISIBLE; panel=true

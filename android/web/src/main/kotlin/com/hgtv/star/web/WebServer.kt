@@ -57,7 +57,12 @@ fun main(args: Array<String>) {
     val gate=Gate(auth)
     val server=HttpServer.create(InetSocketAddress(host,port),64)
     server.executor=Executors.newFixedThreadPool(32)
-    val api=Api(repository,device,UserLibrary(File(dataDir,"users")))
+    val codecFile=File(dataDir,"codec.json")
+    val codecs=com.hgtv.star.core.CodecMemory(object: com.hgtv.star.core.TextStorage {
+        override fun read(): String?=runCatching { codecFile.readText() }.getOrNull()
+        override fun write(value: String) { runCatching { dataDir.mkdirs(); codecFile.writeText(value) } }
+    })
+    val api=Api(repository,device,UserLibrary(File(dataDir,"users")),codecs)
     server.createContext("/api/") { exchange -> gate.run(exchange) { user -> api.handle(exchange,user) } }
     server.createContext("/video/") { exchange -> gate.run(exchange) { api.video(exchange) } }
     server.createContext("/") { exchange -> gate.run(exchange) { serveStatic(exchange) } }
@@ -91,10 +96,10 @@ private class Gate(private val auth: AccessAuth?) {
         header?.split(';')?.map { it.trim() }?.firstOrNull { it.startsWith("$name=") }?.substringAfter('=')
 }
 
-private class Api(private val repository: ContentRepository, private val device: com.hgtv.star.core.DeviceSession, private val library: UserLibrary) {
+private class Api(private val repository: ContentRepository, private val device: com.hgtv.star.core.DeviceSession, private val library: UserLibrary, codecs: com.hgtv.star.core.CodecMemory? = null) {
     /** 每一集最後一次取播放地址失敗的分類（成功取到就清掉），給 `/api/failure` 用。 */
     private val failures=java.util.concurrent.ConcurrentHashMap<String,FailureInfo>()
-    private val videos=VideoSessions(repository)
+    private val videos=VideoSessions(repository,memory=codecs)
     private val danmaku=DanmakuJobs(repository)
     private val idPattern=Regex("[0-9]{1,30}")
 
@@ -179,7 +184,7 @@ private class Api(private val repository: ContentRepository, private val device:
                 // 自動連播的預先載入：下一集的地址、加密索引與開頭片段在背景準備好，彈幕也先開始抓。
                 "prefetch" -> {
                     val vid=id("vid")
-                    videos.prefetch(vid,param("q").toIntOrNull()?.coerceIn(360,2160) ?: 1080)
+                    videos.prefetch(vid,param("q").toIntOrNull()?.coerceIn(360,2160) ?: 1080,param("s").take(200))
                     param("series").takeIf { it.matches(idPattern) }?.let { danmaku.snapshot(vid,it) }
                     JSONObject().put("ok",true)
                 }
@@ -195,14 +200,16 @@ private class Api(private val repository: ContentRepository, private val device:
     fun video(exchange: HttpExchange) = exchange.use {
         val vid=exchange.requestURI.path.removePrefix("/video/").substringBefore('.')
         val quality=parseQuery(exchange.requestURI.rawQuery)["q"]?.toIntOrNull()?.coerceIn(360,2160) ?: 1080
+        // 劇名（s）只拿來查「這個系列上次成功的取得方式」，見 core 的 CodecMemory。
+        val title=parseQuery(exchange.requestURI.rawQuery)["s"].orEmpty().take(200)
         if(!vid.matches(idPattern)) return@use sendJson(exchange,400,JSONObject().put("error","集數無效"))
         var problem: Exception?=null
         val remote=try {
-            videos.get(vid,quality)
+            videos.get(vid,quality,title)
         } catch(first: Exception) {
             problem=first
             // 第一次播放時裝置可能還沒註冊成功：補註冊一次再取地址。
-            if(device.ensureRegistered(repository)) try { videos.get(vid,quality) } catch(second: Exception) { problem=second; null } else null
+            if(device.ensureRegistered(repository)) try { videos.get(vid,quality,title) } catch(second: Exception) { problem=second; null } else null
         }
         if(remote==null) {
             // 與電視同一套分類（core 的 PlaybackFailure）：<video> 讀不到回應內容，

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hgtv.star.web
 
+import com.hgtv.star.core.CodecMemory
 import com.hgtv.star.core.ContentRepository
 import com.hgtv.star.core.RemoteVideo
 import java.util.concurrent.Executors
@@ -15,7 +16,8 @@ import java.util.concurrent.Executors
  * 自動連播的預先載入（[prefetch]）：先取好下一集的地址與加密索引，再把開頭 [HEAD_BYTES]
  * 解密後放在記憶體裡，換集時第一批請求直接從這裡回，不必等上游。
  */
-class VideoSessions(private val repository: ContentRepository, private val limit: Int = 6) {
+/** [memory]：每個系列上次取得成功的方式（與電視共用 core 的 [CodecMemory]），同系列先用它。 */
+class VideoSessions(private val repository: ContentRepository, private val limit: Int = 6, private val memory: CodecMemory? = null) {
     class Session(val video: RemoteVideo) {
         /** 已解密的開頭片段（預先載入時才有）。 */
         @Volatile var head: ByteArray = byteArrayOf()
@@ -46,24 +48,27 @@ class VideoSessions(private val repository: ContentRepository, private val limit
 
     private fun key(vid: String,quality: Int)="$vid@$quality"
 
-    fun get(vid: String,quality: Int): Session {
+    fun get(vid: String,quality: Int,title: String=""): Session {
         val key=key(vid,quality)
         synchronized(sessions) { sessions[key]?.let { return it } }
         // 同一集只取一次地址：瀏覽器常常同時發兩三個請求。
         synchronized(locks.getOrPut(key) { Any() }) {
             synchronized(sessions) { sessions[key]?.let { return it } }
-            val session=Session(RemoteVideo(repository.http,repository.stream(vid,quality)).prepare())
+            val info=repository.stream(vid,quality,memory?.get(title))
+            val session=Session(RemoteVideo(repository.http,info).prepare())
+            // 瀏覽器 bytevc1 / h264 都解得了：取得到、準備好就算這個系列的成功方式。
+            if(title.isNotBlank() && info.route.isNotBlank()) memory?.record(title,info.method)
             synchronized(sessions) { sessions[key]=session }
             return session
         }
     }
 
     /** 背景預先載入一集；同一集同時只跑一次，失敗就算了（真正播放時會再取）。 */
-    fun prefetch(vid: String,quality: Int) {
+    fun prefetch(vid: String,quality: Int,title: String="") {
         val key=key(vid,quality)
         if(!prefetching.add(key)) return
         pool.submit {
-            try { get(vid,quality).fillHead() } catch(_: Exception) { drop(vid,quality) } finally { prefetching.remove(key) }
+            try { get(vid,quality,title).fillHead() } catch(_: Exception) { drop(vid,quality) } finally { prefetching.remove(key) }
         }
     }
 

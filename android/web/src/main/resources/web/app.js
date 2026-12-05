@@ -410,7 +410,7 @@ async function playPage(token, id, episodeNumber) {
     if (keepTime) resumeAt = video.currentTime;
     status.hidden = false;
     status.textContent = '載入中…';
-    video.src = `/video/${vid}?q=${settings.quality}`;
+    video.src = `/video/${vid}?q=${settings.quality}&s=${encodeURIComponent(s.title)}`;
   }
   video.addEventListener('loadedmetadata', () => {
     if (resumeAt > 0) video.currentTime = resumeAt;
@@ -453,7 +453,7 @@ async function playPage(token, id, episodeNumber) {
     if (prefetched || !store.settings.autoNext || index >= total - 1 || !video.duration) return;
     if (video.currentTime < Math.min(10, video.duration * 0.3)) return;
     prefetched = true;
-    fetch(`/api/prefetch?vid=${detail.episodes[index + 1]}&series=${id}&q=${store.settings.quality}`).catch(() => {});
+    fetch(`/api/prefetch?vid=${detail.episodes[index + 1]}&series=${id}&q=${store.settings.quality}&s=${encodeURIComponent(s.title)}`).catch(() => {});
   });
   video.addEventListener('pause', save);
   video.addEventListener('ended', () => {
