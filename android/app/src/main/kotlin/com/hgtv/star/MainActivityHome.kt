@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hgtv.star
 
+import com.hgtv.star.data.ArtworkLoader
 import android.app.Activity
 import android.os.Bundle
 import android.os.Handler
@@ -41,6 +42,7 @@ internal fun MainActivity.renderHome(body: LinearLayout,focusNav: Boolean,focusT
     val home=HomeScreen(this,top,pageInset(),::loadCover,
         { item,resume -> openSeries(item,resume) },{ item,anchor,shelf -> seriesMenu(item,anchor,shelf) },{ catalogFocus=it })
     homeScreen=home; body.addView(home,lp(-1,0).apply { weight=1f })
+    homeBackdrop(home)
     // 首页剧架的滚动也走同一套页头收展：向下浏览时把品牌 / 顶部入口收起来。
     //
     // 这里必须和栅格路径（见 [seriesList] 里那段）一样开静默期、并在渲染收尾时
@@ -285,3 +287,43 @@ internal fun MainActivity.refreshFavoriteLabels() {
     }
 }
 /** 窗口底色跟着主题走：启动那一帧、页面之间的空档不会闪出另一套材质。 */
+
+/**
+ * 首页焦点背景：焦点停在哪部剧，整页底层就换成那张封面的模糊版（设计稿 ④）。
+ *
+ * 电视是 Android 11，没有 `RenderEffect`；这里让 [ArtworkLoader] 直接解出 32×43 的极小位图，
+ * 再由 ImageView 放大铺满——双线性插值放大本身就是很柔的模糊，解码与内存成本几乎为零。
+ * 上面再压一层主题底色的横向渐变（左侧几乎不透明、右侧透出），剧架与文字的对比不受影响。
+ * 焦点快速移动时不跟：停 250ms 才换图，换图走淡出 → 载入 → 淡入。
+ */
+internal fun MainActivity.homeBackdrop(home: HomeScreen) {
+    val image=ImageView(this).apply {
+        scaleType=ImageView.ScaleType.CENTER_CROP; alpha=0f
+        importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    val shade=View(this).apply {
+        background=android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(bg, (bg and 0x00FFFFFF) or 0xB3000000.toInt(), (bg and 0x00FFFFFF) or 0x73000000.toInt()))
+    }
+    // 放在根容器最底层：页面内容（页头、剧架）都画在它上面。
+    root.addView(shade,0,FrameLayout.LayoutParams(-1,-1))
+    root.addView(image,0,FrameLayout.LayoutParams(-1,-1))
+    var shown: String?=null
+    var pending: Runnable?=null
+    home.onFocusSeries={ series ->
+        val cover=series?.cover?.takeIf { it.isNotBlank() }
+        pending?.let { main.removeCallbacks(it) }
+        if(cover!=null && cover!=shown) {
+            val swap=Runnable {
+                if(!image.isAttachedToWindow) return@Runnable
+                shown=cover
+                image.animate().cancel()
+                image.animate().alpha(0f).setDuration(if(TvStyle.animate) 150L else 0L).withEndAction {
+                    artwork.load(image,cover,ArtworkLoader.PRIORITY_VISIBLE,widthPx=32,heightPx=43)
+                    image.animate().alpha(.55f).setDuration(if(TvStyle.animate) 300L else 0L).start()
+                }.start()
+            }
+            pending=swap; main.postDelayed(swap,250)
+        }
+    }
+}

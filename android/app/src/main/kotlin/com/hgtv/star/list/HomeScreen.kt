@@ -45,6 +45,9 @@ class HomeScreen(
     private val actions: (Series, View, String) -> Unit,
     private val remember: (String) -> Unit
 ) : LinearLayout(context) {
+    /** 焦点落到一张卡上时回调这张卡的剧集（「查看全部」卡为 null）；首页用它换模糊背景。 */
+    var onFocusSeries: ((Series?) -> Unit)? = null
+
     data class Entry(
         val series: Series,
         val label: String,
@@ -490,6 +493,7 @@ class HomeScreen(
             if (focused) {
                 lastFocus = key
                 remember(key)
+                onFocusSeries?.invoke(card.entry?.series)
                 if (!restoring) {
                     loadNearbySelection()
                     if (lastRow != shelf.key)
