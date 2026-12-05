@@ -86,7 +86,7 @@ internal enum class TvTheme(
 ) {
     /** 经典浅灰：最中性的一套，蓝灰底色配一块冷调石板强调色。 */
     SOFT_GRAY(
-        "经典浅灰 Soft Gray", "音乐播放器、智能家居控制台、计算器工具", "soft-gray",
+        "經典淺灰 Soft Gray", "音樂播放器、智慧家居控制台、計算機工具", "soft-gray",
         base = 0xFFE0E5EC.toInt(), light = 0xFFFFFFFF.toInt(), dark = 0xFFA3B1C6.toInt(),
         lit = 0xFFFFFFFF.toInt(), onLit = 0xFF2B3444.toInt(), ink = 0xFF39435A.toInt(),
         accent = 0xFF5F6E8C.toInt(), tips = 0xFFC8871F.toInt(), isDark = false
@@ -94,7 +94,7 @@ internal enum class TvTheme(
 
     /** 优雅奶白：底色再暖一档、再亮一档，强调色是低饱和的暖棕。 */
     CREAMY_MILK(
-        "优雅奶白 Creamy Milk", "极简笔记应用、生活记录、白噪音软件", "creamy-milk",
+        "優雅奶白 Creamy Milk", "極簡筆記應用程式、生活紀錄、白噪音軟體", "creamy-milk",
         base = 0xFFF0F3F4.toInt(), light = 0xFFFFFFFF.toInt(), dark = 0xFFD1D9E6.toInt(),
         lit = 0xFFFFFFFF.toInt(), onLit = 0xFF3B4250.toInt(), ink = 0xFF3B4250.toInt(),
         accent = 0xFF8F7355.toInt(), tips = 0xFFC08A2A.toInt(), isDark = false
@@ -102,7 +102,7 @@ internal enum class TvTheme(
 
     /** 深邃暗调：原来的石墨 + 香槟金，电视在暗环境里最舒服的一套，也是默认值。 */
     DEEP_DARK(
-        "深邃暗调 Deep Dark", "科技感仪表盘、车载 UI、暗黑模式切换", "deep-dark",
+        "深邃暗調 Deep Dark", "科技感儀表板、車用 UI、暗黑模式切換", "deep-dark",
         base = 0xFF2E3238.toInt(), light = 0xFF383D44.toInt(), dark = 0xFF24272C.toInt(),
         lit = 0xFFF0EAE0.toInt(), onLit = 0xFF1A1612.toInt(), ink = 0xFFF4F3F1.toInt(),
         accent = 0xFFDFB77C.toInt(), tips = 0xFFFFC24B.toInt(), isDark = true
@@ -110,7 +110,7 @@ internal enum class TvTheme(
 
     /** 高级柔冷：青灰底色配墨绿强调色，冷而不蓝。 */
     COOL_MINT(
-        "高级柔冷 Cool Mint", "医疗健康、天气应用、轻量级办公工具", "cool-mint",
+        "高級柔冷 Cool Mint", "醫療健康、天氣應用程式、輕量級辦公工具", "cool-mint",
         base = 0xFFDEE4E7.toInt(), light = 0xFFFFFFFF.toInt(), dark = 0xFFB8C4C7.toInt(),
         lit = 0xFFFFFFFF.toInt(), onLit = 0xFF2F3A40.toInt(), ink = 0xFF37424A.toInt(),
         accent = 0xFF4E7F79.toInt(), tips = 0xFFC08A2A.toInt(), isDark = false
@@ -122,7 +122,7 @@ internal enum class TvTheme(
 
     /** 瓷白：冷调近白，气质「极简、奢华」。 */
     PORCELAIN(
-        "瓷白 Porcelain", "极简、奢华", "porcelain",
+        "瓷白 Porcelain", "極簡、奢華", "porcelain",
         base = 0xFFE8EBE7.toInt(), light = 0xFFFBFCFA.toInt(), dark = 0xFFC2C7C1.toInt(),
         lit = 0xFFFBFCFA.toInt(), onLit = 0xFF262C29.toInt(), ink = 0xFF343B37.toInt(),
         accent = 0xFF6E7A72.toInt(), tips = 0xFFB8862B.toInt(), isDark = false
@@ -130,7 +130,7 @@ internal enum class TvTheme(
 
     /** 月岩灰：冷静的中性灰，气质「冷静、现代」。 */
     MOONSTONE(
-        "月岩灰 Moonstone", "冷静、现代", "moonstone",
+        "月岩灰 Moonstone", "冷靜、現代", "moonstone",
         base = 0xFFDDE2E5.toInt(), light = 0xFFF8FAFB.toInt(), dark = 0xFFB7C0C5.toInt(),
         lit = 0xFFF8FAFB.toInt(), onLit = 0xFF242B31.toInt(), ink = 0xFF333A3F.toInt(),
         accent = 0xFF5C6A73.toInt(), tips = 0xFFB8862B.toInt(), isDark = false
@@ -138,7 +138,7 @@ internal enum class TvTheme(
 
     /** 象牙沙：暖白偏砂，气质「高端、温暖」。 */
     IVORY_SAND(
-        "象牙沙 Ivory Sand", "高端、温暖", "ivory-sand",
+        "象牙沙 Ivory Sand", "高階、溫暖", "ivory-sand",
         base = 0xFFE9E4DA.toInt(), light = 0xFFFCFAF4.toInt(), dark = 0xFFC6BFB2.toInt(),
         lit = 0xFFFCFAF4.toInt(), onLit = 0xFF2C2820.toInt(), ink = 0xFF3B362D.toInt(),
         accent = 0xFF8A7A5E.toInt(), tips = 0xFFB07C1F.toInt(), isDark = false
@@ -146,7 +146,7 @@ internal enum class TvTheme(
 
     /** 银鼠尾草：灰绿，气质「精致、自然」。 */
     SILVER_SAGE(
-        "银鼠尾草 Silver Sage", "精致、自然", "silver-sage",
+        "銀鼠尾草 Silver Sage", "精緻、自然", "silver-sage",
         base = 0xFFDCE3DE.toInt(), light = 0xFFF7FBF8.toInt(), dark = 0xFFB3BDB7.toInt(),
         lit = 0xFFF7FBF8.toInt(), onLit = 0xFF232A25.toInt(), ink = 0xFF333B36.toInt(),
         accent = 0xFF5E7A68.toInt(), tips = 0xFFA87C22.toInt(), isDark = false
@@ -154,7 +154,7 @@ internal enum class TvTheme(
 
     /** 蓝雾：淡蓝灰，气质「科技、克制」。 */
     BLUE_HAZE(
-        "蓝雾 Blue Haze", "科技、克制", "blue-haze",
+        "藍霧 Blue Haze", "科技、克制", "blue-haze",
         base = 0xFFDCE4EA.toInt(), light = 0xFFF7FBFE.toInt(), dark = 0xFFB2BEC8.toInt(),
         lit = 0xFFF7FBFE.toInt(), onLit = 0xFF20272E.toInt(), ink = 0xFF2F3944.toInt(),
         accent = 0xFF4F6B87.toInt(), tips = 0xFFB8862B.toInt(), isDark = false
@@ -162,7 +162,7 @@ internal enum class TvTheme(
 
     /** 香槟丝绸：暖金米，气质「酒店、奢侈品」。 */
     CHAMPAGNE_SILK(
-        "香槟丝绸 Champagne Silk", "酒店、奢侈品", "champagne-silk",
+        "香檳絲綢 Champagne Silk", "飯店、奢侈品", "champagne-silk",
         base = 0xFFE8E1D5.toInt(), light = 0xFFFDF9F1.toInt(), dark = 0xFFC5BAA9.toInt(),
         lit = 0xFFFDF9F1.toInt(), onLit = 0xFF2E2818.toInt(), ink = 0xFF3B352A.toInt(),
         accent = 0xFF8A7551.toInt(), tips = 0xFFB07C1F.toInt(), isDark = false
@@ -170,7 +170,7 @@ internal enum class TvTheme(
 
     /** 灰雾玫瑰：灰紫粉，气质「高级、柔雅」。 */
     DUSTY_MAUVE(
-        "灰雾玫瑰 Dusty Mauve", "高级、柔雅", "dusty-mauve",
+        "灰霧玫瑰 Dusty Mauve", "高級、柔雅", "dusty-mauve",
         base = 0xFFE4DEE1.toInt(), light = 0xFFFAF7F9.toInt(), dark = 0xFFBCB2B8.toInt(),
         lit = 0xFFFAF7F9.toInt(), onLit = 0xFF2A2329.toInt(), ink = 0xFF3B3339.toInt(),
         accent = 0xFF7D6273.toInt(), tips = 0xFFB8862B.toInt(), isDark = false
@@ -178,7 +178,7 @@ internal enum class TvTheme(
 
     /** 苍岩橄榄：灰橄榄，气质「建筑、艺术」。 */
     PALE_OLIVE(
-        "苍岩橄榄 Pale Olive", "建筑、艺术", "pale-olive",
+        "蒼岩橄欖 Pale Olive", "建築、藝術", "pale-olive",
         base = 0xFFDFE1D8.toInt(), light = 0xFFF8F9F1.toInt(), dark = 0xFFB9BDAE.toInt(),
         lit = 0xFFF8F9F1.toInt(), onLit = 0xFF262A20.toInt(), ink = 0xFF373A31.toInt(),
         accent = 0xFF6B7050.toInt(), tips = 0xFFA87C22.toInt(), isDark = false
@@ -186,7 +186,7 @@ internal enum class TvTheme(
 
     /** 石墨：中性深灰 + 钢蓝强调，气质「专业、硬朗」。 */
     GRAPHITE(
-        "石墨 Graphite", "专业、硬朗", "graphite",
+        "石墨 Graphite", "專業、硬朗", "graphite",
         base = 0xFF34383D.toInt(), light = 0xFF41464D.toInt(), dark = 0xFF25282C.toInt(),
         lit = 0xFFEDEFF2.toInt(), onLit = 0xFF14181C.toInt(), ink = 0xFFF4F3F1.toInt(),
         accent = 0xFF9FBFD8.toInt(), tips = 0xFFFFC24B.toInt(), isDark = true
@@ -194,7 +194,7 @@ internal enum class TvTheme(
 
     /** 午夜蓝：偏蓝深灰 + 冰蓝强调，气质「科技、旗舰」。 */
     MIDNIGHT_BLUE(
-        "午夜蓝 Midnight Blue", "科技、旗舰", "midnight-blue",
+        "午夜藍 Midnight Blue", "科技、旗艦", "midnight-blue",
         base = 0xFF30363F.toInt(), light = 0xFF3D4550.toInt(), dark = 0xFF242930.toInt(),
         lit = 0xFFEFF3F8.toInt(), onLit = 0xFF14181D.toInt(), ink = 0xFFF2F4F7.toInt(),
         accent = 0xFF86C7E8.toInt(), tips = 0xFFFFC24B.toInt(), isDark = true

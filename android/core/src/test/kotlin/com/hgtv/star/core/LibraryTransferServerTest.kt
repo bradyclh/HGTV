@@ -8,7 +8,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 class LibraryTransferServerTest {
-    private val data=BackupData(listOf(Series("1","测试")),emptyList(),emptySet(),emptyList(),BackupSettings())
+    private val data=BackupData(listOf(Series("1","測試")),emptyList(),emptySet(),emptyList(),BackupSettings())
     private val backup=LibraryBackup.encode(data)
     private fun request(server: LibraryTransferServer,path: String="",body: String?=null,headers: String="",host: String?=null): String {
         val uri=URI(server.url)

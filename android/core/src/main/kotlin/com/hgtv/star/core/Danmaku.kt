@@ -43,12 +43,12 @@ internal fun rawDanmakuRows(rows: org.json.JSONArray?): List<org.json.JSONObject
  */
 enum class DanmakuMode(val storedValue: String, val label: String, val hint: String) {
     /** 只显一行：整屏只有一条轨道，多密也不会上下叠字。 */
-    SINGLE("single","只显一行","只显一行 · 屏幕内只滚动一行，多密也不会上下叠字"),
-    TOP("top","上方显示","上方显示 · 只在画面上方区域滚动"),
+    SINGLE("single","只顯示一行","只顯示一行 · 螢幕內只捲動一行，多密也不會上下疊字"),
+    TOP("top","上方顯示","上方顯示 · 只在畫面上方區域捲動"),
     /** 上半屏：比「上方显示」宽一倍，但不会压到画面下半部的台词字幕。 */
-    HALF("half","上半屏","上半屏 · 只在画面上半部滚动，不挡台词字幕"),
-    FULL("full","全屏显示","全屏显示 · 整幅画面从上到下都能滚"),
-    HIDDEN("hidden","隐藏弹幕","隐藏弹幕 · 完全不显示弹幕");
+    HALF("half","上半螢幕","上半螢幕 · 只在畫面上半部捲動，不擋台詞字幕"),
+    FULL("full","全螢幕顯示","全螢幕顯示 · 整幅畫面從上到下都能滾"),
+    HIDDEN("hidden","隱藏彈幕","隱藏彈幕 · 完全不顯示彈幕");
 
     /**
      * 这一档下弹幕文字的外观（字号 / 透明度 / 速度）还有没有意义。
@@ -70,9 +70,9 @@ enum class DanmakuMode(val storedValue: String, val label: String, val hint: Str
  * 慢速是给长句子留的阅读时间，快速是给弹幕特别密的视频留的通行能力。
  */
 enum class DanmakuSpeed(val storedValue: String, val label: String, val factor: Float, val hint: String) {
-    SLOW("slow","慢速",0.75f,"慢速 · 长句子读得完"),
-    NORMAL("normal","标准",1f,"标准 · 默认速度"),
-    FAST("fast","快速",1.5f,"快速 · 弹幕特别密时用");
+    SLOW("slow","慢速",0.75f,"慢速 · 長句子讀得完"),
+    NORMAL("normal","標準",1f,"標準 · 預設速度"),
+    FAST("fast","快速",1.5f,"快速 · 彈幕特別密時用");
 
     companion object { fun fromStored(value: String?) = entries.firstOrNull { it.storedValue==value } ?: NORMAL }
 }
@@ -85,9 +85,9 @@ enum class DanmakuSpeed(val storedValue: String, val label: String, val factor: 
  * 「标准」就是加这个设置之前的行为（全部轨道、最多等 4 秒）。
  */
 enum class DanmakuDensity(val storedValue: String, val label: String, val laneShare: Float, val maxDelayMs: Long, val hint: String) {
-    SPARSE("sparse","稀疏",0.5f,1_500L,"稀疏 · 只用一半轨道，挤不下就跳过"),
-    NORMAL("normal","标准",1f,4_000L,"标准 · 默认"),
-    DENSE("dense","密集",1f,10_000L,"密集 · 多等一会儿也尽量都显示");
+    SPARSE("sparse","稀疏",0.5f,1_500L,"稀疏 · 只用一半軌道，擠不下就跳過"),
+    NORMAL("normal","標準",1f,4_000L,"標準 · 預設"),
+    DENSE("dense","密集",1f,10_000L,"密集 · 多等一會兒也盡量都顯示");
 
     companion object { fun fromStored(value: String?) = entries.firstOrNull { it.storedValue==value } ?: NORMAL }
 }

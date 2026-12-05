@@ -192,7 +192,7 @@ internal class Signer(
                 return Request(url,headers,body)
             }
         }
-        error("无法生成请求签名")
+        error("無法產生請求簽章")
     }
     companion object {
         fun encode(values: Map<String,String>) = values.entries.joinToString("&") { (k,v) -> "${encode(k)}=${encode(v)}" }

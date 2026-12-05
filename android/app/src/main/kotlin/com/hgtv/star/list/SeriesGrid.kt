@@ -69,9 +69,9 @@ import com.hgtv.star.text
 // 逻辑与拆之前逐行一致；改这里等于改 Activity 本体。
 
 internal fun MainActivity.moreLabel(): String = when {
-    moreFailed -> "加载失败 · 重试"
-    moreVisible && moreInFlight -> "正在加载更多…"
-    else -> "展示更多 ↓"
+    moreFailed -> "載入失敗 · 重試"
+    moreVisible && moreInFlight -> "正在載入更多…"
+    else -> "顯示更多 ↓"
 }
 /**
  * 「向下展示更多」。
@@ -172,7 +172,7 @@ internal fun MainActivity.requestNextPage(userInitiated: Boolean) {
             if(moreInFlightPage==next) { moreInFlight=false; moreVisible=false }
             val wantsFocus=moreFocusWanted; moreFocusWanted=false
             if(result==null) {
-                if(wantsFocus) showHint("加载更多失败，请检查网络后重试")
+                if(wantsFocus) showHint("載入更多失敗，請檢查網路後重試")
                 moreFailed=true; updateFooter()
                 return@post
             }
@@ -454,7 +454,7 @@ internal fun MainActivity.bindGridCard(card: PosterCard,item: Series) {
         collection=="favorites" -> library.favoriteLabel(item.id)
         // 榜单偶尔整页没有热度值（服务端 SSR 抽风）：退回剧集自己的角标，不再整屏都是「热度暂无」。
         tab==TAB_RANK -> position?.heat?.takeIf { it.isNotBlank() } ?: item.badge.ifBlank { rankBoard.label }
-        progress!=null -> if(library.watched(item.id)) "整剧已看完" else "第 ${progress.episodeIndex+1} 集 · ${formatTime(progress.position)}"
+        progress!=null -> if(library.watched(item.id)) "整劇已看完" else "第 ${progress.episodeIndex+1} 集 · ${formatTime(progress.position)}"
         else -> item.badge
     }
     val badgeText=when {
@@ -695,9 +695,9 @@ internal fun MainActivity.wireGridFocus(prev: View?,next: View?) {
 internal fun MainActivity.moreCountText(): String {
     val total=(ranking?.totalPages ?: 0)*pageSize
     return when {
-        !hasMore -> "已显示全部 ${catalog.size} 部"
-        total>catalog.size -> "已显示 ${catalog.size} / $total 部"
-        else -> "已显示 ${catalog.size} 部"
+        !hasMore -> "已顯示全部 ${catalog.size} 部"
+        total>catalog.size -> "已顯示 ${catalog.size} / $total 部"
+        else -> "已顯示 ${catalog.size} 部"
     }
 }
 /** 追加一页时把两页的名次与热度合起来，否则先加载的那几页会丢掉名次。 */

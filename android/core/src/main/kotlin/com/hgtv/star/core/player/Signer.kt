@@ -551,7 +551,7 @@ internal class Signer(
                 return Request(url, headers, body)
             }
         }
-        error("无法生成请求签名")
+        error("無法產生請求簽章")
     }
 
     /**
@@ -582,7 +582,7 @@ internal class Signer(
             )
             return Request(url, headers, null)
         }
-        error("无法生成播放签名")
+        error("無法產生播放簽章")
     }
 
     /** Playback uses the registered profile, no legacy ts query parameter, and branch 0.
@@ -616,7 +616,7 @@ internal class Signer(
             }
             return Request(url, headers, body)
         }
-        error("无法生成播放签名")
+        error("無法產生播放簽章")
     }
 
     companion object {

@@ -39,7 +39,7 @@ internal fun MainActivity.syncFavorite(series: Series,added: Boolean) {
         val ok=if(added) repository.accountAddFavorite(series.id) else repository.accountRemoveFavorite(series.id)
         main.post {
             if(isDestroyed) return@post
-            if(!ok) tvTools.toast(if(added) "收藏同步失败，稍后再试" else "取消收藏同步失败，稍后再试")
+            if(!ok) tvTools.toast(if(added) "收藏同步失敗，稍後再試" else "取消收藏同步失敗，稍後再試")
         }
         if(!ok) android.util.Log.i("HGTV","Favorite sync skipped id=${series.id} added=$added")
     }

@@ -62,7 +62,7 @@ class Library(context: Context) {
         loader.execute {
             val result = runCatching {
                 val retired = synchronized(retiredWrites) { retiredWrites.toList() }
-                retired.forEach { check(it.awaitClosed(30, TimeUnit.SECONDS)) { "上次观看记录仍在保存，请稍后重试" } }
+                retired.forEach { check(it.awaitClosed(30, TimeUnit.SECONDS)) { "上次觀看紀錄仍在儲存，請稍後重試" } }
                 synchronized(retiredWrites) { retiredWrites.removeAll(retired.toSet()) }
                 val values = prefs.all
                 val loaded = LibraryDisk.decode(values)
@@ -138,7 +138,7 @@ class Library(context: Context) {
     fun updatedFavorites() = state().updatedFavorites()
     fun favoriteLabel(id: String): String = favoriteUpdate(id)?.let {
         if (it.added > 0) "新增 ${it.added} 集 · 更新至 ${it.total} 集" else "更新至 ${it.total} 集"
-    } ?: "尚未检查更新"
+    } ?: "尚未檢查更新"
     fun toggle(series: Series) = state().toggle(series).also { persist("favorites", "favoriteUpdates") }
     fun toggleLater(series: Series) = state().toggleLater(series).also { persist("later") }
     fun save(progress: WatchProgress) { if (state().save(progress)) persist("progress") }

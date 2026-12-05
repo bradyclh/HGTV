@@ -70,7 +70,7 @@ internal fun MainActivity.renderHome(body: LinearLayout,focusNav: Boolean,focusT
     // 底部再放一个全局入口是重复的。
     // 首页没有切换芯片：焦点不在顶部入口上时直接落到第一栏第一张卡。
     home.render(homeShelves(),catalogFocus,!focusNav,homePosition)
-    if(loading && !homeFromCache) showHint("正在更新热门…")
+    if(loading && !homeFromCache) showHint("正在更新熱門…")
     navIcons().forEach { it.nextFocusDownId=home.firstId() }
     // 首页没有自己的顶部入口（品牌是标识、不参与焦点链），所以要「把焦点留在页头」时
     // 只能退到第一栏第一张卡：焦点始终有落点，不会凭空消失。
@@ -103,12 +103,12 @@ internal fun MainActivity.renderHome(body: LinearLayout,focusNav: Boolean,focusT
  */
 internal fun MainActivity.historyRows(local: List<WatchProgress>): List<HomeScreen.Entry> {
     val rows=local.take(10).map { p -> HomeScreen.Entry(p.series,
-        "第 ${p.episodeIndex+1} 集 · ${if(p.completed) "整剧已看完" else formatTime(p.position)}",!p.completed,
+        "第 ${p.episodeIndex+1} 集 · ${if(p.completed) "整劇已看完" else formatTime(p.position)}",!p.completed,
         if(p.duration>0) (p.position*100/p.duration).toInt().coerceIn(0,100) else null,
         if(p.duration>0) "${formatTime(p.position)} / ${formatTime(p.duration)}" else "第 ${p.episodeIndex+1} 集") }.toMutableList()
     val seen=rows.map { it.series.id }.toSet()
     accountData?.history?.filterNot { it.series.id in seen }?.take(10-rows.size)?.forEach { row ->
-        rows+=HomeScreen.Entry(row.series,"账号 · 看到第 ${row.episodeIndex+1} 集")
+        rows+=HomeScreen.Entry(row.series,"帳號 · 看到第 ${row.episodeIndex+1} 集")
     }
     return rows
 }
@@ -121,7 +121,7 @@ internal fun MainActivity.favoriteRows(local: List<Series>): List<HomeScreen.Ent
     val rows=local.take(10).map { HomeScreen.Entry(it,library.favoriteLabel(it.id)) }.toMutableList()
     val seen=rows.map { it.series.id }.toSet()
     accountData?.favorites?.filterNot { it.series.id in seen }?.take(10-rows.size)?.forEach { row ->
-        rows+=HomeScreen.Entry(row.series,"账号 · 收藏于 ${shortDate(row.collectTime)}")
+        rows+=HomeScreen.Entry(row.series,"帳號 · 收藏於 ${shortDate(row.collectTime)}")
     }
     return rows
 }
@@ -140,7 +140,7 @@ internal fun MainActivity.homeShelves(): List<HomeScreen.Shelf> {
         "favorites" to HomeScreen.Shelf("favorites",HomeLayout.title("favorites"),favoriteRows(favorites),
             if(favorites.size>10) { { showCollection("favorites") } } else null,
             { showCollection("favorites") }),
-        "later" to HomeScreen.Shelf("later",HomeLayout.title("later"),later.take(10).map { HomeScreen.Entry(it,"稍后观看 · 长按管理") },
+        "later" to HomeScreen.Shelf("later",HomeLayout.title("later"),later.take(10).map { HomeScreen.Entry(it,"稍後觀看 · 長按管理") },
             if(later.size>10) { { showCollection("later") } } else null,
             { showCollection("later") })
     ) + RankBoard.entries.associate { board -> "rank-${board.storedValue}" to rankShelf(board) }
@@ -157,7 +157,7 @@ internal fun MainActivity.rankShelf(board: RankBoard): HomeScreen.Shelf? {
     val items=page?.items.orEmpty().filterNot { it.id in library.hidden() }
     if(items.isEmpty()) return null
     return HomeScreen.Shelf("rank-${board.storedValue}",board.homeTitle,
-        items.take(10).map { HomeScreen.Entry(it,it.badge.ifBlank { "查看剧集" },time=it.badge) },
+        items.take(10).map { HomeScreen.Entry(it,it.badge.ifBlank { "查看劇集" },time=it.badge) },
         // 行末「查看全部」直接进这一栏对应的榜单页——榜单与它是同一份数据，不是另做一套列表。
         { switchRankBoard(board,fromHome=true) },
         { switchRankBoard(board,fromHome=true) })

@@ -17,7 +17,7 @@ class VideoDataSource(private val video: RemoteVideo): BaseDataSource(true) {
     private var uri: Uri?=null
     override fun open(spec: DataSpec): Long {
         transferInitializing(spec); uri=spec.uri; position=spec.position
-        if(position>video.total) throw java.io.IOException("读取位置超出视频长度")
+        if(position>video.total) throw java.io.IOException("讀取位置超出影片長度")
         remaining=if(spec.length==C.LENGTH_UNSET.toLong()) video.total-position else minOf(spec.length,video.total-position)
         buffer=byteArrayOf(); offset=0; opened=true; transferStarted(spec); return remaining
     }
@@ -25,7 +25,7 @@ class VideoDataSource(private val video: RemoteVideo): BaseDataSource(true) {
         if(length==0) return 0
         if(remaining==0L) return C.RESULT_END_OF_INPUT
         if(offset>=buffer.size) { buffer=video.read(position,minOf(512*1024L,remaining).toInt()); offset=0 }
-        if(buffer.isEmpty()) throw java.io.EOFException("视频分段意外结束")
+        if(buffer.isEmpty()) throw java.io.EOFException("影片分段意外結束")
         val count=minOf(length,buffer.size-offset,remaining.toInt())
         buffer.copyInto(target,targetOffset,offset,offset+count); offset+=count; position+=count; remaining-=count; bytesTransferred(count); return count
     }

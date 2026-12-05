@@ -117,10 +117,10 @@ internal fun MainActivity.currentPosition(): Long = pendingSeek ?: player?.curre
 internal fun MainActivity.cancelRecovery() { main.removeCallbacks(retryRunnable); retryPending=false; autoRecovery=false }
 internal fun MainActivity.scheduleRecovery() {
     if(!foreground || !playError || !autoRecovery || retryPending) return
-    if(!recovery.remaining) { autoRecovery=false; failureStatus("已自动重试 3 次，仍无法播放"); return }
-    if(!networkAvailable()) { failureStatus("网络已断开，联网后自动续播 · 第 ${episodeIndex+1} 集 ${formatTime(retryPosition)}"); return }
+    if(!recovery.remaining) { autoRecovery=false; failureStatus("已自動重試 3 次，仍無法播放"); return }
+    if(!networkAvailable()) { failureStatus("網路已斷開，連網後自動續播 · 第 ${episodeIndex+1} 集 ${formatTime(retryPosition)}"); return }
     val delay=recovery.delayMillis ?: return
-    failureStatus("${if(retryAutoplay) "准备恢复播放" else "准备恢复暂停位置"} · ${delay/1000f} 秒后重试 ${recovery.attempts+1}/3 · ${formatTime(retryPosition)}")
+    failureStatus("${if(retryAutoplay) "準備恢復播放" else "準備恢復暫停位置"} · ${delay/1000f} 秒後重試 ${recovery.attempts+1}/3 · ${formatTime(retryPosition)}")
     retryPending=true; main.postDelayed(retryRunnable,delay)
 }
 internal fun MainActivity.playerFailure(problem: Throwable) {
@@ -141,16 +141,16 @@ internal fun MainActivity.playerFailure(problem: Throwable) {
     val actions=row().apply { clipChildren=false; clipToPadding=false }; controls.addView(actions)
     if(info.kind==FailureKind.CODEC) {
         if(hasNext) addButton(actions,"播放下一集",tone=ButtonTone.PRIMARY) { playEpisode(episodeIndex+1) }.requestFocus()
-        addButton(actions,"返回选集") { returnToDetail(true) }.also { if(!hasNext) it.requestFocus() }
-        addButton(actions,"重新获取") { playEpisode(episodeIndex,retryPosition,retryAutoplay) }
+        addButton(actions,"返回選集") { returnToDetail(true) }.also { if(!hasNext) it.requestFocus() }
+        addButton(actions,"重新取得") { playEpisode(episodeIndex,retryPosition,retryAutoplay) }
     } else {
-        addButton(actions,"立即重试",tone=ButtonTone.PRIMARY) { playEpisode(episodeIndex,retryPosition,retryAutoplay) }.requestFocus()
-        if(info.offerLowerQuality && library.maxQuality>720) addButton(actions,"尝试 720P") { library.maxQuality=720; playEpisode(episodeIndex,retryPosition,retryAutoplay) }
-        addButton(actions,"返回选集") { returnToDetail(true) }
+        addButton(actions,"立即重試",tone=ButtonTone.PRIMARY) { playEpisode(episodeIndex,retryPosition,retryAutoplay) }.requestFocus()
+        if(info.offerLowerQuality && library.maxQuality>720) addButton(actions,"嘗試 720P") { library.maxQuality=720; playEpisode(episodeIndex,retryPosition,retryAutoplay) }
+        addButton(actions,"返回選集") { returnToDetail(true) }
     }
-    failureStatus(if(info.retryable && !sleepStopped) "准备自动重试" else "观看进度已保留 · ${formatTime(retryPosition)}")
+    failureStatus(if(info.retryable && !sleepStopped) "準備自動重試" else "觀看進度已保留 · ${formatTime(retryPosition)}")
     if(info.retryable && !sleepStopped) {
-        addButton(actions,"停止自动重试") { cancelRecovery(); failureStatus("自动重试已停止，观看位置已保留") }
+        addButton(actions,"停止自動重試") { cancelRecovery(); failureStatus("自動重試已停止，觀看位置已保留") }
         autoRecovery=true; scheduleRecovery()
     }
     // 只记类别与本地化讯息（去掉网址），排查时不必再猜是取源、分段还是解码出的错。
@@ -183,20 +183,20 @@ internal fun MainActivity.updatePlaybackText() {
     if(screen!="player") return
     // 播放键图标与选项行的当前值：爆米花把状态放在图标和选项文字里，不额外占一行。
     transportIcon?.setImageResource(if(player?.playWhenReady==true) R.drawable.ic_player_pause else R.drawable.ic_player_play)
-    qualityOption?.text="清晰度 "+if(quality.isBlank()) "${library.maxQuality}P" else quality
+    qualityOption?.text="畫質 "+if(quality.isBlank()) "${library.maxQuality}P" else quality
     speedOption?.text="倍速 "+PlaybackSpeed.label(if(playbackReady) player?.playbackParameters?.speed ?: library.playbackSpeed else library.playbackSpeed)
-    frameOption?.text="画面模式 "+library.frameMode.label
+    frameOption?.text="畫面模式 "+library.frameMode.label
     // 状态行只放显示方式：弹幕条数放在「设置 → 弹幕显示」那一行，
     // 播放界面的这一排已经够长，再加数字会被屏宽裁掉。
-    danmakuOption?.text="弹幕 "+library.danmakuMode.label
-    sleepOption?.text="定时 "+sleepTimer.label()
+    danmakuOption?.text="彈幕 "+library.danmakuMode.label
+    sleepOption?.text="定時 "+sleepTimer.label()
     if(playError) return
-    if(sleepStopped) { playbackText.text="定时停止 · 按播放继续"; return }
-    if(!playbackReady) { playbackText.text=if(video==null) "正在获取播放地址…" else "正在缓冲…"; return }
+    if(sleepStopped) { playbackText.text="定時停止 · 按播放繼續"; return }
+    if(!playbackReady) { playbackText.text=if(video==null) "正在取得播放網址…" else "正在緩衝…"; return }
     val p=player ?: return
     val duration=p.duration.coerceAtLeast(0); val position=pendingSeek ?: p.currentPosition
     val span="${formatSpan(position)} / ${formatSpan(duration)}"
-    playbackText.text=if(p.playbackState==Player.STATE_BUFFERING) "缓冲中 · $span" else if(p.playbackState==Player.STATE_ENDED) "本集已结束 · $span" else span
+    playbackText.text=if(p.playbackState==Player.STATE_BUFFERING) "緩衝中 · $span" else if(p.playbackState==Player.STATE_ENDED) "本集已結束 · $span" else span
     // 进度条留在真实位置，还没落地的跳转目标另外画成虚线预览（见 SeekIndicator.preview）。
     progressBar.progress=if(duration>0) p.currentPosition.toFloat()/duration else 0f
     progressBar.preview=pendingSeek?.takeIf { duration>0 }?.let { it.toFloat()/duration }
@@ -241,7 +241,7 @@ internal fun MainActivity.stopForSleep() {
     sleepChoice=0
     cancelRecovery(); player?.pause(); saveProgress()
     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-    playbackText.text="定时停止已生效 · 观看位置已保存 · 按播放可继续"
+    playbackText.text="定時停止已生效 · 觀看位置已儲存 · 按播放可繼續"
     showHud(); if(playbackMenu!=null) showPlaybackMenu(sleepRow(library.danmakuMode.showsStyle)); syncMediaSession()
 
 }
@@ -268,9 +268,9 @@ internal fun MainActivity.frameResizeMode()=when(library.frameMode) {
 }
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal fun MainActivity.showFramePicker(anchor: TextView,inPlayer: Boolean) {
-    tvTools.choose("全局画面模式",listOf("完整画面 · 保留比例与全部内容","等比铺满 · 会裁掉部分画面与字幕","拉伸铺满 · 画面比例会改变"),anchor,{ index ->
+    tvTools.choose("全域畫面模式",listOf("完整畫面 · 保留比例與全部內容","等比鋪滿 · 會裁掉部分畫面與字幕","拉伸鋪滿 · 畫面比例會改變"),anchor,{ index ->
         library.frameMode=VideoFrameMode.entries[index]; playerView?.resizeMode=frameResizeMode()
-        if(anchor.tag!="playback-settings") anchor.text=(if(inPlayer) "画面 " else "画面模式  ·  ")+library.frameMode.label
+        if(anchor.tag!="playback-settings") anchor.text=(if(inPlayer) "畫面 " else "畫面模式  ·  ")+library.frameMode.label
     })
 }
 /**
@@ -285,11 +285,11 @@ internal fun MainActivity.showFramePicker(anchor: TextView,inPlayer: Boolean) {
  * 「弹幕透明度」三行（[DanmakuMode.showsStyle]）；播放设置面板走的是整块重建，不需要这个回调。
  */
 internal fun MainActivity.showDanmakuPicker(anchor: TextView,inPlayer: Boolean,onChanged: ()->Unit={}) {
-    tvTools.choose("弹幕显示方式",DanmakuMode.entries.map { it.hint },anchor,{ index ->
+    tvTools.choose("彈幕顯示方式",DanmakuMode.entries.map { it.hint },anchor,{ index ->
         val selected=DanmakuMode.entries[index]
         val changed=library.danmakuMode!=selected
         library.danmakuMode=selected; danmakuView?.mode=selected
-        if(anchor.tag!="playback-settings") anchor.text=danmakuLabel(if(inPlayer) "弹幕 " else "弹幕显示  ·  ")
+        if(anchor.tag!="playback-settings") anchor.text=danmakuLabel(if(inPlayer) "彈幕 " else "彈幕顯示  ·  ")
         if(changed) onChanged()
     })
 }
@@ -301,11 +301,11 @@ internal fun MainActivity.showDanmakuPicker(anchor: TextView,inPlayer: Boolean,o
  * [onChanged] 在档位真的变了之后回调一次（设置页用它刷新那一行文案）。
  */
 internal fun MainActivity.showDanmakuSpeedPicker(anchor: TextView,inPlayer: Boolean,onChanged: ()->Unit={}) {
-    tvTools.choose("弹幕移动速度",DanmakuSpeed.entries.map { it.hint },anchor,{ index ->
+    tvTools.choose("彈幕移動速度",DanmakuSpeed.entries.map { it.hint },anchor,{ index ->
         val selected=DanmakuSpeed.entries[index]
         val changed=library.danmakuSpeed!=selected
         library.danmakuSpeed=selected; danmakuView?.speed=selected
-        if(anchor.tag!="playback-settings") anchor.text=(if(inPlayer) "弹幕速度 " else "弹幕速度  ·  ")+selected.label
+        if(anchor.tag!="playback-settings") anchor.text=(if(inPlayer) "彈幕速度 " else "彈幕速度  ·  ")+selected.label
         if(changed) onChanged()
     })
 }
@@ -316,7 +316,7 @@ internal fun MainActivity.showDanmakuSpeedPicker(anchor: TextView,inPlayer: Bool
  * 这一行就是给这件事一个明确的读数（播放界面那排状态项太窄，放不下数字）。
  */
 internal fun MainActivity.danmakuLabel(prefix: String)=prefix+library.danmakuMode.label+
-    if(danmakuCount<0) "" else "（上一集 ${if(danmakuCount>0) "$danmakuCount 条" else "无弹幕"}）"
+    if(danmakuCount<0) "" else "（上一集 ${if(danmakuCount>0) "$danmakuCount 條" else "無彈幕"}）"
 /** 快进快退每下跳多少毫秒：按住越久跳得越远（[repeat] 是按键的 repeatCount）。 */
 internal fun seekStep(repeat: Int): Int = when { repeat>=15 -> 60000; repeat>=5 -> 30000; else -> 10000 }
 internal fun MainActivity.seek(direction: Int,repeat: Int) {

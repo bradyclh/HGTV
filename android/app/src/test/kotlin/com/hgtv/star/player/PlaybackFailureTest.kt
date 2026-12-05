@@ -10,23 +10,23 @@ import org.junit.Test
 
 class PlaybackFailureTest {
     @Test fun bytevc2OnlyIsACodecProblemWithoutRetryOrLowerQuality() {
-        val info = PlaybackFailure.classify(IOException("没有电视可播放的清晰度，请稍后再试或选择其他剧集"))
+        val info = PlaybackFailure.classify(IOException("沒有電視可播放的畫質，請稍後再試或選擇其他劇集"))
         assertEquals(FailureKind.CODEC, info.kind)
         assertFalse(info.retryable)
         assertFalse(info.offerLowerQuality)
     }
 
     @Test fun emptyPlaybackResponseIsAnInterfaceProblem() {
-        assertEquals(FailureKind.EMPTY, PlaybackFailure.classify(IOException("播放接口暂不可用（空响应）")).kind)
+        assertEquals(FailureKind.EMPTY, PlaybackFailure.classify(IOException("播放介面暫不可用（空回應）")).kind)
     }
 
     @Test fun causeChainIsSearched() {
-        val wrapped = RuntimeException("outer", IOException("播放设备尚未注册"))
+        val wrapped = RuntimeException("outer", IOException("播放裝置尚未註冊"))
         assertEquals(FailureKind.REGISTER, PlaybackFailure.classify(wrapped).kind)
     }
 
     @Test fun forbiddenRangeRequestMeansTheLinkExpired() {
-        assertEquals(FailureKind.EXPIRED, PlaybackFailure.classify(IOException("视频服务器不支持分段读取（HTTP 403）")).kind)
+        assertEquals(FailureKind.EXPIRED, PlaybackFailure.classify(IOException("影片伺服器不支援分段讀取（HTTP 403）")).kind)
     }
 
     @Test fun timeoutsAndIoErrorCodesAreNetwork() {

@@ -12,12 +12,12 @@ package com.hgtv.star.core
  * 见 `MainActivity.dispatchKeyEvent` 里那一段。
  */
 enum class PlayerKey(val storedValue: String, val label: String) {
-    UP("up","上键"),
-    DOWN("down","下键"),
-    LEFT("left","左键"),
-    RIGHT("right","右键"),
-    MENU("menu","菜单键"),
-    OK("ok","确定键");
+    UP("up","上鍵"),
+    DOWN("down","下鍵"),
+    LEFT("left","左鍵"),
+    RIGHT("right","右鍵"),
+    MENU("menu","選單鍵"),
+    OK("ok","確定鍵");
 
     companion object {
         /** 磁盘 / 备份里的值反查；不认识的值返回 null（调用方丢弃这一条）。 */
@@ -35,15 +35,15 @@ enum class PlayerKey(val storedValue: String, val label: String) {
  * 「无」永远在最后——它是「把这一格空出来」，不是一个常用动作。
  */
 enum class PlayerKeyAction(val storedValue: String, val label: String, val hint: String) {
-    SETTINGS("settings","播放设置","播放设置 · 清晰度 / 倍速 / 画面模式 / 弹幕 / 定时"),
-    EPISODES("episodes","选集","选集 · 打开底部选集面板，挑一集接着看"),
-    HUD("hud","控制条","控制条 · 唤出或收起底部控制条（进度与状态项）"),
-    PLAY_PAUSE("playpause","播放 / 暂停","播放 / 暂停 · 切换播放状态"),
-    SEEK_BACK("seek_back","快退","快退 · 每次 10 秒，连按 5 次后每次 30 秒"),
-    SEEK_FORWARD("seek_forward","快进","快进 · 每次 10 秒，连按 5 次后每次 30 秒"),
+    SETTINGS("settings","播放設定","播放設定 · 畫質 / 倍速 / 畫面模式 / 彈幕 / 定時"),
+    EPISODES("episodes","選集","選集 · 開啟底部選集面板，挑一集接著看"),
+    HUD("hud","控制條","控制條 · 喚出或收起底部控制條（進度與狀態項）"),
+    PLAY_PAUSE("playpause","播放 / 暫停","播放 / 暫停 · 切換播放狀態"),
+    SEEK_BACK("seek_back","倒轉","倒轉 · 每次 10 秒，連按 5 次後每次 30 秒"),
+    SEEK_FORWARD("seek_forward","快轉","快轉 · 每次 10 秒，連按 5 次後每次 30 秒"),
     PREVIOUS("previous","上一集","上一集 · 直接切到上一集"),
     NEXT("next","下一集","下一集 · 直接切到下一集"),
-    NONE("none","无","无 · 这个键在播放界面不响应");
+    NONE("none","無","無 · 這個鍵在播放介面不回應");
 
     companion object {
         /** 磁盘 / 备份里的值反查；不认识的值返回 null（调用方丢弃这一条）。 */

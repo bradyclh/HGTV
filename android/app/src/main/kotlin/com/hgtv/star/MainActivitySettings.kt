@@ -36,7 +36,7 @@ import com.hgtv.star.list.showCatalog
 
 internal fun MainActivity.settings(parent: LinearLayout) {
     // 页面名「设置」已经进了顶部导航栏，这里不再重复一行标题，只留一句说明。
-    parent.addView(text("偏好自动保存，下一部剧继续使用。",14f,TvStyle.muted).apply { setPadding(0,dp(10),0,dp(20)) })
+    parent.addView(text("偏好自動儲存，下一部劇繼續使用。",14f,TvStyle.muted).apply { setPadding(0,dp(10),0,dp(20)) })
     val groups=row().apply { gravity=Gravity.TOP; clipChildren=false; clipToPadding=false }
     val playback=column().apply { clipChildren=false; clipToPadding=false }
     val device=column().apply { clipChildren=false; clipToPadding=false }
@@ -102,45 +102,45 @@ internal fun MainActivity.settings(parent: LinearLayout) {
         group.addView(line,lp(-1,dp(TvStyle.BUTTON_NORMAL+2*TvStyle.SOFT_BAND)).apply { topMargin=dp(TvStyle.GAP_INLINE) })
         return slider to line
     }
-    heading(playback,"播放偏好","所有剧集共用，播放中也可调整")
-    heading(device,"片单与设备","保管记录，保持应用更新")
+    heading(playback,"播放偏好","所有劇集共用，播放中也可調整")
+    heading(device,"片單與裝置","保管紀錄，保持應用程式更新")
     // 这些设置项都是全站统一的常规按钮，声明成 TvButton 才能参与下面几栏的焦点串联。
     lateinit var qualityButton: TvButton
-    qualityButton=setting(playback,"默认清晰度  ·  ${library.maxQuality}P") { showQualityPicker(qualityButton,false) }
+    qualityButton=setting(playback,"預設畫質  ·  ${library.maxQuality}P") { showQualityPicker(qualityButton,false) }
     lateinit var defaultSpeed: TvButton
-    defaultSpeed=setting(playback,"默认倍速  ·  ${PlaybackSpeed.label(library.playbackSpeed)}") { showSpeedPicker(defaultSpeed,false) }
+    defaultSpeed=setting(playback,"預設倍速  ·  ${PlaybackSpeed.label(library.playbackSpeed)}") { showSpeedPicker(defaultSpeed,false) }
     lateinit var frame: TvButton
-    frame=setting(playback,"画面模式  ·  ${library.frameMode.label}") { showFramePicker(frame,false) }
+    frame=setting(playback,"畫面模式  ·  ${library.frameMode.label}") { showFramePicker(frame,false) }
     lateinit var autoNextButton: TvButton
-    autoNextButton=setting(playback,"自动连播  ·  ${if(library.autoNext) "开启" else "关闭"}") {
+    autoNextButton=setting(playback,"自動連播  ·  ${if(library.autoNext) "開啟" else "關閉"}") {
         library.autoNext=!library.autoNext
-        autoNextButton.text="自动连播  ·  ${if(library.autoNext) "开启" else "关闭"}"
+        autoNextButton.text="自動連播  ·  ${if(library.autoNext) "開啟" else "關閉"}"
     }
     lateinit var backup: TvButton
-    backup=setting(device,"手机备份与恢复") {
+    backup=setting(device,"手機備份與恢復") {
         runCatching { LibraryBackup.encode(library.snapshot()) }.onSuccess { encoded ->
             tvTools.libraryTransfer(encoded,backup) { data,restoreSettings ->
                 favoriteMonitor.stop(); library.restore(data,restoreSettings)
                 tabState.clear(); tabFocus.clear(); catalogFocus=""; page=1
                 showCatalog(); favoriteMonitor.check()
-                showHint("记录已合并恢复")
+                showHint("紀錄已合併恢復")
             }
-        }.onFailure { tvTools.info("无法生成备份","本机记录暂时无法导出，请重试。",backup) }
+        }.onFailure { tvTools.info("無法產生備份","本機紀錄暫時無法匯出，請重試。",backup) }
     }
     lateinit var hidden: TvButton
-    hidden=setting(device,"恢复隐藏的剧集  ·  ${library.hidden().size} 部") {
-        library.unhideAll(); hidden.text="恢复隐藏的剧集  ·  0 部"
+    hidden=setting(device,"恢復隱藏的劇集  ·  ${library.hidden().size} 部") {
+        library.unhideAll(); hidden.text="恢復隱藏的劇集  ·  0 部"
     }
     // 「版本与更新」：打开更新弹窗，可以手动检查、下载并交给系统安装。
     // 有新版本时进入应用会主动提示一次；选过「暂不更新」后不再主动提示，
     // 直到装上任何新版本（见 AppUpdater.declined）。
     lateinit var versionRow: TvButton
-    versionRow=setting(device,"版本与更新  ·  ${BuildConfig.VERSION_NAME}") {
+    versionRow=setting(device,"版本與更新  ·  ${BuildConfig.VERSION_NAME}") {
         appUpdater.show(versionRow)
     }
     lateinit var license: TvButton
-    license=setting(device,"开源许可") {
-        tvTools.info("开源许可",licenseText(),license)
+    license=setting(device,"開源授權") {
+        tvTools.info("開源授權",licenseText(),license)
     }
     // —— 弹幕：单独一栏，栏内三行 ——
     // 上面两列原来分别是 8 项与 5 项（还夹着一个「搜索登录态」），高度差一大截；弹幕这四项
@@ -153,20 +153,20 @@ internal fun MainActivity.settings(parent: LinearLayout) {
     val danmaku=column().apply { clipChildren=false; clipToPadding=false }
     groupPanel(danmaku)
     parent.addView(danmaku,lp(-1,-2).apply { topMargin=dp(TvStyle.GAP_GROUP) })
-    heading(danmaku,"弹幕","显示方式 / 速度 / 字号 / 透明度，正在看剧时也能改")
+    heading(danmaku,"彈幕","顯示方式 / 速度 / 字級 / 透明度，正在看劇時也能改")
     val danmakuTop=row().apply { clipChildren=false; clipToPadding=false }
     danmaku.addView(danmakuTop,lp(-1,-2))
     // 弹幕显示方式：第一行左格。回调里要用的 syncDanmakuStyleRows 在下面才定义
     //（它要引用另外三项），因此这里先用空动作建好这一格，等四项齐了再补上回调。
     lateinit var danmakuSetting: TvButton
-    danmakuSetting=gridSetting(danmakuTop,danmakuLabel("弹幕显示  ·  ")) {}
+    danmakuSetting=gridSetting(danmakuTop,danmakuLabel("彈幕顯示  ·  ")) {}
     // 弹幕移动速度：第一行右格，三档（慢速 / 标准 / 快速）。
     lateinit var danmakuSpeedSetting: TvButton
-    danmakuSpeedSetting=gridSetting(danmakuTop,"弹幕速度  ·  ${library.danmakuSpeed.label}") {
+    danmakuSpeedSetting=gridSetting(danmakuTop,"彈幕速度  ·  ${library.danmakuSpeed.label}") {
         showDanmakuSpeedPicker(danmakuSpeedSetting,false)
     }
     // 弹幕大小：整行一条滑块。
-    val scaleCell=fullSlider(danmaku,"弹幕大小",DanmakuStyle.SCALE_MIN,DanmakuStyle.SCALE_MAX,DanmakuStyle.SCALE_STEP,library.danmakuScale) { value ->
+    val scaleCell=fullSlider(danmaku,"彈幕大小",DanmakuStyle.SCALE_MIN,DanmakuStyle.SCALE_MAX,DanmakuStyle.SCALE_STEP,library.danmakuScale) { value ->
         library.danmakuScale=value; danmakuView?.textScale=value
     }
     lateinit var danmakuScaleLine: View
@@ -174,7 +174,7 @@ internal fun MainActivity.settings(parent: LinearLayout) {
     danmakuScaleRow=scaleCell.first
     danmakuScaleLine=scaleCell.second
     // 弹幕透明度：整行一条滑块。
-    val alphaCell=fullSlider(danmaku,"弹幕透明度",DanmakuStyle.ALPHA_MIN,DanmakuStyle.ALPHA_MAX,DanmakuStyle.ALPHA_STEP,library.danmakuAlpha) { value ->
+    val alphaCell=fullSlider(danmaku,"彈幕透明度",DanmakuStyle.ALPHA_MIN,DanmakuStyle.ALPHA_MAX,DanmakuStyle.ALPHA_STEP,library.danmakuAlpha) { value ->
         library.danmakuAlpha=value; danmakuView?.textAlpha=value
     }
     lateinit var danmakuAlphaLine: View
@@ -253,7 +253,7 @@ internal fun MainActivity.settings(parent: LinearLayout) {
     val keys=column().apply { clipChildren=false; clipToPadding=false }
     groupPanel(keys)
     parent.addView(keys,lp(-1,-2).apply { topMargin=dp(TvStyle.GAP_GROUP) })
-    heading(keys,"按键设置","播放界面：上下左右 / 菜单键 / 确定键各做什么，改完立刻生效")
+    heading(keys,"按鍵設定","播放介面：上下左右 / 選單鍵 / 確定鍵各做什麼，改完立刻生效")
     val keyLines=listOf(row(),row(),row()).onEachIndexed { index,line ->
         keys.addView(line,lp(-1,-2).apply { if(index>0) topMargin=dp(TvStyle.GAP_INLINE) })
     }
@@ -307,7 +307,7 @@ internal fun MainActivity.settings(parent: LinearLayout) {
     val appearance=column().apply { clipChildren=false; clipToPadding=false }
     groupPanel(appearance)
     parent.addView(appearance,lp(-1,-2).apply { topMargin=dp(TvStyle.GAP_GROUP) })
-    heading(appearance,"主题外观","${TvTheme.entries.size} 套新拟态材质，选中即生效")
+    heading(appearance,"主題外觀","${TvTheme.entries.size} 套新擬態材質，選中即生效")
     val themeGrid=column().apply { clipChildren=false; clipToPadding=false }
     appearance.addView(themeGrid,lp(-1,-2))
     themeRows.clear()
@@ -316,7 +316,7 @@ internal fun MainActivity.settings(parent: LinearLayout) {
         line.forEachIndexed { index, option ->
             val chip=TvButton(this,option.label,ButtonSize.COMPACT,ButtonTone.SECONDARY,action={ switchTheme(option) })
             chip.setSelectedState(option==TvStyle.theme)
-            chip.contentDescription=option.label+"，"+option.scene+if(option==TvStyle.theme) "，当前主题" else ""
+            chip.contentDescription=option.label+"，"+option.scene+if(option==TvStyle.theme) "，目前主題" else ""
             row.addView(chip,lp(0,-2).apply { weight=1f; if(index>0) leftMargin=dp(TvStyle.GAP_INLINE) })
             themeRows[option]=chip
         }
@@ -325,7 +325,7 @@ internal fun MainActivity.settings(parent: LinearLayout) {
         themeGrid.addView(row,lp(-1,-2))
     }
     appearance.addView(
-        text("当前：${TvStyle.theme.label} · ${TvStyle.theme.scene}",13f,TvStyle.textDim)
+        text("目前：${TvStyle.theme.label} · ${TvStyle.theme.scene}",13f,TvStyle.textDim)
             .apply { setPadding(0,dp(TvStyle.GAP_BLOCK),0,0) },
         lp(-1,-2)
     )
@@ -368,7 +368,7 @@ internal fun MainActivity.settings(parent: LinearLayout) {
     // 两列的末项按下都进弹幕栏（见上面的 columns 循环），这里不再单独指右半边。
     syncDanmakuStyleRows()
     navIcons().forEach { it.nextFocusDownId=qualityButton.id }
-    parent.addView(text("红果TV  /  ${BuildConfig.VERSION_NAME}    ·    收藏与进度保存在本机",12f,muted).apply { setPadding(dp(12),dp(20),0,dp(10)) })
+    parent.addView(text("紅果TV  /  ${BuildConfig.VERSION_NAME}    ·    收藏與進度儲存在本機",12f,muted).apply { setPadding(dp(12),dp(20),0,dp(10)) })
     navEntry()?.requestFocus()
 }
 /**
@@ -394,22 +394,22 @@ internal fun MainActivity.showHint(message: String) {
  * 自 2026-10-06 起在上游基础上修改、上游著作权归其作者。改 `NOTICE.md` 时同步改这里。
  */
 internal fun MainActivity.licenseText(): String = listOf(
-    "红果TV ${BuildConfig.VERSION_NAME} · GPL-3.0-only",
+    "紅果TV ${BuildConfig.VERSION_NAME} · GPL-3.0-only",
     "",
-    "源码与许可证：github.com/pan8664716/HGTV",
-    "  许可证全文见 LICENSE，第三方声明见 NOTICE.md",
+    "原始碼與授權條款：github.com/pan8664716/HGTV",
+    "  授權條款全文見 LICENSE，第三方聲明見 NOTICE.md",
     "",
-    "派生自 N3urda/hongguoTV（GPL-3.0），自 2026-10-06 起在上游基础上修改；",
-    "  上游著作权归其作者，逐项改动见 NOTICE.md 与 docs/CHANGELOG.md。",
+    "派生自 N3urda/hongguoTV（GPL-3.0），自 2026-10-06 起在上游基礎上修改；",
+    "  上游著作權歸其作者，逐項改動見 NOTICE.md 與 docs/CHANGELOG.md。",
     "",
-    "内容协议与加密处理移植自 drpys（commit 22261ad，GPL-3.0）。",
+    "內容協定與加密處理移植自 drpys（commit 22261ad，GPL-3.0）。",
     "",
-    "第三方组件（完整清单见 NOTICE.md）：",
+    "第三方元件（完整清單見 NOTICE.md）：",
     "  Kotlin / AndroidX Media3 / OkHttp / ZXing：Apache-2.0",
     "  Bouncy Castle / jsoup / Microsoft Fluent Emoji：MIT",
     "  desugar_jdk_libs：GPL-2.0 with Classpath Exception",
     "",
-    "本机记录（收藏 / 观看进度 / 设置）只保存在这台设备上，不上传。"
+    "本機紀錄（收藏 / 觀看進度 / 設定）只儲存在這台裝置上，不上傳。"
 ).joinToString("\n")
 /**
  * 搜索：**不分内容类型**（顶部那两个「漫剧 / 短剧」开关已经去掉）。

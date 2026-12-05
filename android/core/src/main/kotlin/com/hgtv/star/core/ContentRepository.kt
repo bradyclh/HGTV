@@ -48,7 +48,7 @@ data class RankPosition(val rank: Int?, val heat: String)
 data class ComicRanking(val positions: Map<String,RankPosition>, val totalPages: Int, val updatedText: String)
 data class CatalogPage(val items: List<Series>, val hasMore: Boolean, val ranking: ComicRanking? = null)
 data class StreamInfo(val url: String, val key: ByteArray?, val quality: String)
-class SearchSessionExpiredException: IOException("搜索结果已过期，请从第 1 页重新搜索")
+class SearchSessionExpiredException: IOException("搜尋結果已過期，請從第 1 頁重新搜尋")
 /**
  * 这个请求需要登录态，而本机还没有可用的凭据（或凭据已失效）。
  *
@@ -57,7 +57,7 @@ class SearchSessionExpiredException: IOException("搜索结果已过期，请从
  * 平台对匿名设备要么回空响应体、要么把请求降级成匿名账号，两者都会让界面显示
  * 「一条记录都没有」而不是「你还没导入」——因此统一抛这个异常，由界面翻成提示。
  */
-class SignInRequiredException(message: String = "需要先导入账号参数（sessionid）"): IOException(message)
+class SignInRequiredException(message: String = "需要先匯入帳號參數（sessionid）"): IOException(message)
 
 class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectTimeout(15,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).callTimeout(45,TimeUnit.SECONDS).build(), private val clock: () -> Long = System::currentTimeMillis) {
     private val signer = Signer()
@@ -239,10 +239,10 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
             headers.forEach { (key,value) -> request.header(key,value) }
             request.post(body.toRequestBody("application/octet-stream".toMediaType()))
             RequestScope.execute(http.newCall(request.build())) { response ->
-                if(!response.isSuccessful) throw IOException("设备注册失败（HTTP ${response.code}）")
-                val bytes=response.body?.bytes() ?: throw IOException("设备注册响应为空")
+                if(!response.isSuccessful) throw IOException("裝置註冊失敗（HTTP ${response.code}）")
+                val bytes=response.body?.bytes() ?: throw IOException("裝置註冊回應為空")
                 DeviceRegister.parse(String(bytes,Charsets.UTF_8),response.headers("Set-Cookie"))
-                    ?: throw IOException("设备注册被服务端拒绝")
+                    ?: throw IOException("裝置註冊被伺服器端拒絕")
             }
         }.getOrNull()
         registered?.let(::activate)
@@ -295,7 +295,7 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
     private val RELATED_ATTEMPTS=8
     /** 「相关作品」那一栏的 cell 标识：`show_type=547` / `cell_name="相关作品"`。 */
     private val RELATED_CELL_SHOW_TYPE=547
-    private val RELATED_CELL_NAME="相关作品"
+    private val RELATED_CELL_NAME="相關作品"
     /**
      * 相关作品的内存缓存条数：按剧集 ID 索引。
      *
@@ -416,12 +416,12 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
         signed?.headers?.forEach { (k,v) -> request.header(k,v) }
         signed?.body?.let { request.post(it.toRequestBody("application/json; charset=utf-8".toMediaType())) }
         return RequestScope.execute(http.newCall(request.build())) { response ->
-            if (!response.isSuccessful) throw IOException("内容请求失败（HTTP ${response.code}）")
-            val body = response.body ?: throw IOException("内容响应为空")
-            if (body.contentLength() > 16*1024*1024) throw IOException("内容响应过大")
+            if (!response.isSuccessful) throw IOException("內容請求失敗（HTTP ${response.code}）")
+            val body = response.body ?: throw IOException("內容回應為空")
+            if (body.contentLength() > 16*1024*1024) throw IOException("內容回應過大")
             val input=body.byteStream(); val out=java.io.ByteArrayOutputStream(); val buffer=ByteArray(8192)
             while(out.size()<=16*1024*1024) { val n=input.read(buffer); if(n<0) break; out.write(buffer,0,n) }; val bytes=out.toByteArray()
-            if(bytes.size > 16*1024*1024) throw IOException("内容响应过大")
+            if(bytes.size > 16*1024*1024) throw IOException("內容回應過大")
             String(bytes,Charsets.UTF_8)
         }
     }
@@ -529,7 +529,7 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
             }
             val result=linkedMapOf<RankBoard,CatalogPage>()
             futures.forEach { (board,future) -> future.get()?.let { page -> result[board]=page } }
-            if(result.values.none { it.items.isNotEmpty() }) throw IOException("热门榜暂不可用")
+            if(result.values.none { it.items.isNotEmpty() }) throw IOException("熱門榜暫不可用")
             result
         } finally {
             pool.shutdownNow()
@@ -544,8 +544,8 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
     fun category(path: String, page: Int = 1): CatalogPage {
         require(path.isNotBlank() && path.length<=80 && page in 1..MAX_CATALOG_PAGE)
         val data=router("$site/category/$path"+if(page>1) "?page=$page" else "")
-        val section=data.optJSONObject("category_$") ?: data.optJSONObject("category_page") ?: throw IOException("分类目录暂不可用")
-        val rows=section.optJSONArray("recommendList") ?: section.optJSONObject("categoryData")?.optJSONArray("recommendList") ?: throw IOException("分类目录结构已变化")
+        val section=data.optJSONObject("category_$") ?: data.optJSONObject("category_page") ?: throw IOException("分類目錄暫不可用")
+        val rows=section.optJSONArray("recommendList") ?: section.optJSONObject("categoryData")?.optJSONArray("recommendList") ?: throw IOException("分類目錄結構已變化")
         val items=valid(rows.objects().map(::card))
         val lastPage=section.optJSONObject("pagination")?.optInt("totalPages",1) ?: 1
         return CatalogPage(items,items.isNotEmpty() && page<minOf(lastPage,MAX_CATALOG_PAGE))
@@ -672,8 +672,8 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
      */
     private fun websiteSearch(keyword: String,types: List<ContentType>): CatalogPage {
         val data=router("$site/search/${Signer.encode(keyword)}?page=1")
-        val section=data.optJSONObject("search_(keyword)/page") ?: data.optJSONObject("search_page") ?: throw IOException("搜索数据暂不可用")
-        val rows=section.optJSONArray("searchList") ?: throw IOException("搜索数据结构已变化")
+        val section=data.optJSONObject("search_(keyword)/page") ?: data.optJSONObject("search_page") ?: throw IOException("搜尋資料暫不可用")
+        val rows=section.optJSONArray("searchList") ?: throw IOException("搜尋資料結構已變化")
         val items=valid(rows.objects().map(::card))
         // 第 1 页开一次新的「已发过」名单：重新搜同一个词就是重新开始。
         synchronized(catalogSeen) {
@@ -715,8 +715,8 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
     /** 片库目录第 [index] 页里片名含 [keyword] 的剧，外加这本目录一共多少页。 */
     private fun catalogPage(keyword: String,index: Int,type: ContentType): Pair<List<Series>,Int> {
         val data=router("$site/category/${type.catalog}?page=$index")
-        val section=data.optJSONObject("category_$") ?: throw IOException("片库目录暂不可用")
-        val rows=section.optJSONArray("recommendList") ?: throw IOException("片库目录结构已变化")
+        val section=data.optJSONObject("category_$") ?: throw IOException("片庫目錄暫不可用")
+        val rows=section.optJSONArray("recommendList") ?: throw IOException("片庫目錄結構已變化")
         val total=section.optJSONObject("pagination")?.optInt("totalPages",1) ?: 1
         val needle=keyword.filterNot(Char::isWhitespace)
         val matched=valid(rows.objects().map(::card)).filter { it.title.filterNot(Char::isWhitespace).contains(needle,ignoreCase=true) }
@@ -751,20 +751,20 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
         // 平台对匿名设备返回 HTTP 200 + 空响应体，这里必须先判空：
         // 直接丢给 JSONObject 会抛 JSONException（A JSONObject text must begin with '{'），
         // 那既不是可读的错误，也会把「App 搜索不可用、改用官网搜索」这条回退路径打断。
-        if(raw.isBlank()) { appSearchAlive=false; throw IOException("App 搜索接口暂无响应") }
+        if(raw.isBlank()) { appSearchAlive=false; throw IOException("App 搜尋介面暫無回應") }
         // `100103` 才是真正的间歇性错误（同一设备约一半概率），短间隔重发几次即可。
         var attempt=0
         while(attempt<3 && raw.startsWith("""{"code":100103""")) {
             attempt++
             Thread.sleep(120L)
             raw=text(signed.url,signed.withSession())
-            if(raw.isBlank()) { appSearchAlive=false; throw IOException("App 搜索接口暂无响应") }
+            if(raw.isBlank()) { appSearchAlive=false; throw IOException("App 搜尋介面暫無回應") }
         }
         appSearchAlive=true
         val data=JSONObject(raw)
-        if(data.optInt("code",-1)!=0) throw IOException("搜索接口暂不可用")
-        val tabs=data.optJSONArray("search_tabs") ?: data.optJSONObject("data")?.optJSONArray("search_tabs") ?: throw IOException("搜索格式异常")
-        val tab=tabs.objects().firstOrNull { it.optInt("tab_type")==type.searchTab } ?: throw IOException("${type.label}搜索暂不可用")
+        if(data.optInt("code",-1)!=0) throw IOException("搜尋介面暫不可用")
+        val tabs=data.optJSONArray("search_tabs") ?: data.optJSONObject("data")?.optJSONArray("search_tabs") ?: throw IOException("搜尋格式異常")
+        val tab=tabs.objects().firstOrNull { it.optInt("tab_type")==type.searchTab } ?: throw IOException("${type.label}搜尋暫不可用")
         val list=mutableListOf<Series>()
         for(cell in (tab.optJSONArray("data") ?: JSONArray()).objects()) {
             val cells=mutableListOf(cell)
@@ -801,7 +801,7 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
         params.forEach { (key,value) -> values[key]=value }
         val signed=signer.sign("https://$ACCOUNT_HOST$path",values,body)
         val raw=text(signed.url,signed.withSession())
-        if(raw.isBlank()) throw IOException("账号接口暂无响应（空响应体）")
+        if(raw.isBlank()) throw IOException("帳號介面暫無回應（空回應體）")
         return JSONObject(raw)
     }
 
@@ -814,11 +814,11 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
         repeat(attempts) { attempt ->
             try { return action() } catch(e: Exception) {
                 last=e
-                if(!e.message.orEmpty().contains("空响应体")) throw e
+                if(!e.message.orEmpty().contains("空回應體")) throw e
                 Thread.sleep(300L+attempt*250L)
             }
         }
-        throw last ?: IOException("账号接口暂无响应")
+        throw last ?: IOException("帳號介面暫無回應")
     }
 
     /**
@@ -960,9 +960,9 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
                 val code=reply.optInt("code",-1)
                 if(code!=0) detail="code=$code message=${reply.optString("message")}"
                 code==0
-            }.onFailure { detail="异常 ${it.message}" }.getOrDefault(false)
+            }.onFailure { detail="異常 ${it.message}" }.getOrDefault(false)
             if(ok) return true
-            writeLog("收藏写接口失败 attempt=${attempt+1} operate=$operate id=$seriesId $detail")
+            writeLog("收藏寫入 API 失敗 attempt=${attempt+1} operate=$operate id=$seriesId $detail")
             if(attempt<ACCOUNT_WRITE_ATTEMPTS-1) Thread.sleep(ACCOUNT_WRITE_BACKOFF[attempt])
         }
         return false
@@ -997,9 +997,9 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
                 val code=reply.optInt("code",-1)
                 if(code!=0) detail="code=$code message=${reply.optString("message")}"
                 code==0
-            }.onFailure { detail="异常 ${it.message}" }.getOrDefault(false)
+            }.onFailure { detail="異常 ${it.message}" }.getOrDefault(false)
             if(ok) return true
-            writeLog("进度写接口失败 attempt=${attempt+1} id=$seriesId $detail")
+            writeLog("進度寫入 API 失敗 attempt=${attempt+1} id=$seriesId $detail")
             if(attempt<ACCOUNT_WRITE_ATTEMPTS-1) Thread.sleep(ACCOUNT_WRITE_BACKOFF[attempt])
         }
         return false
@@ -1025,9 +1025,9 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
             val reply=accountJson("/reading/bookapi/read_history/update/v1/",emptyMap(),body)
             val code=reply.optInt("code",-1)
             val failed=(reply.optJSONObject("data")?.optJSONArray("update_fail_datas")?.length() ?: 0)
-            if(code!=0 || failed>0) writeLog("历史删除写接口失败 id=$seriesId code=$code failed=$failed message=${reply.optString("message")}")
+            if(code!=0 || failed>0) writeLog("歷史刪除寫入 API 失敗 id=$seriesId code=$code failed=$failed message=${reply.optString("message")}")
             code==0 && failed==0
-        }.onFailure { writeLog("历史删除写接口异常 id=$seriesId ${it.message}") }.getOrDefault(false)
+        }.onFailure { writeLog("歷史刪除寫入 API 異常 id=$seriesId ${it.message}") }.getOrDefault(false)
     }
 
     /**
@@ -1047,11 +1047,11 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
         }
         // 五个任务**并发**发出去：它们彼此独立，串行发要两三秒（每个请求都带签名，
         // 平台首包 200~600ms，个别还要重试）。并发之后整体耗时取决于最慢的那一个。
-        val profile=accountPool.submit<AccountProfile?> { part("资料",{accountProfile()},null) }
+        val profile=accountPool.submit<AccountProfile?> { part("資料",{accountProfile()},null) }
         val favorites=accountPool.submit<List<AccountFavorite>> { part("收藏",{accountFavorites()},emptyList()) }
-        val history=accountPool.submit<List<AccountHistory>> { part("历史",{accountHistory()},emptyList()) }
-        val likes=accountPool.submit<List<AccountLike>> { part("点赞",{accountLikes()},emptyList()) }
-        val reserves=accountPool.submit<List<AccountReserve>> { part("预约",{accountReserves()},emptyList()) }
+        val history=accountPool.submit<List<AccountHistory>> { part("歷史",{accountHistory()},emptyList()) }
+        val likes=accountPool.submit<List<AccountLike>> { part("按讚",{accountLikes()},emptyList()) }
+        val reserves=accountPool.submit<List<AccountReserve>> { part("預約",{accountReserves()},emptyList()) }
         fun <T> take(future: java.util.concurrent.Future<T>, fallback: T): T =
             runCatching { future.get() }.getOrDefault(fallback)
         return AccountData(
@@ -1063,7 +1063,7 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
     fun detail(id: String): Detail {
         require(id.matches(Regex("[0-9]{1,30}")))
         val html=text("$site/detail?series_id=$id")
-        val o=extractRouter(html).getJSONObject("loaderData").optJSONObject("detail_page")?.optJSONObject("seriesDetail") ?: throw IOException("剧集详情暂不可用")
+        val o=extractRouter(html).getJSONObject("loaderData").optJSONObject("detail_page")?.optJSONObject("seriesDetail") ?: throw IOException("劇集詳情暫不可用")
         // 官网目录只剩 3 个混淆预览 ID 时（2026-11-27 起），改从 App 目录接口取完整分集。
         val expected=EpisodeDirectory.expectedCount(o)
         val episodes=EpisodeDirectory.fromWeb(o) ?: try { directoryEpisodes(id,expected) } catch(directory: IOException) {
@@ -1091,7 +1091,7 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
                 failure=e
             }
         }
-        throw IOException("完整分集暂不可用（${failure?.message.orEmpty()}），请稍后重试",failure)
+        throw IOException("完整分集暫不可用（${failure?.message.orEmpty()}），請稍後重試",failure)
     }
     private val directoryHosts=listOf("api5-normal-sinfonlinea.fqnovel.com","api5-normal-sinfonlineb.fqnovel.com")
     /**
@@ -1114,7 +1114,7 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
                 failure=e
             }
         }
-        throw failure ?: IOException("剧集详情暂不可用")
+        throw failure ?: IOException("劇集詳情暫不可用")
     }
 
     /**
@@ -1207,19 +1207,19 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
             try {
                 val signed=signer.sign("https://$host/reading/bookapi/plan/v:version/",values)
                 val raw=text(signed.url,signed.withSession())
-                if(raw.isBlank()) { failure=IOException("相关作品接口暂无响应"); continue }
+                if(raw.isBlank()) { failure=IOException("相關作品介面暫無回應"); continue }
                 val data=JSONObject(raw)
                 if(data.optInt("code",-1)!=0) {
-                    failure=IOException("相关作品接口暂不可用（${data.optInt("code")}）"); continue
+                    failure=IOException("相關作品介面暫不可用（${data.optInt("code")}）"); continue
                 }
                 val rows=parseRelatedRows(data)
                 if(rows.isNotEmpty()) return rows
-                failure=IOException("相关作品数据为空")
+                failure=IOException("相關作品資料為空")
             } catch(e: Exception) {
-                failure=e as? IOException ?: IOException(e.message ?: "相关作品请求失败")
+                failure=e as? IOException ?: IOException(e.message ?: "相關作品請求失敗")
             }
         }
-        throw failure ?: IOException("相关作品接口暂不可用")
+        throw failure ?: IOException("相關作品介面暫不可用")
     }
     /** 从「相关作品」响应里取出那一栏的卡片；结构与官网卡片同构，直接复用 [card] 的字段映射。 */
     private fun parseRelatedRows(data: JSONObject): List<RelatedEntry> {
@@ -1287,7 +1287,7 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
             return model
         }
         if(!round.allEmpty) synchronized(playbackIdentityLock) { emptyPlaybackRounds=0 }
-        throw round.failure ?: IOException("播放接口暂不可用")
+        throw round.failure ?: IOException("播放介面暫不可用")
     }
     private class PlaybackRound(val model: JSONObject?, val failure: IOException?, val allEmpty: Boolean)
     /**
@@ -1296,7 +1296,7 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
      */
     private fun v5Request(route: String, id: String): String {
         val deviceId=deviceIdentity["device_id"].orEmpty(); val iid=deviceIdentity["iid"].orEmpty()
-        if(!deviceId.matches(Regex("[0-9]{1,30}")) || !iid.matches(Regex("[0-9]{1,30}"))) throw IOException("播放设备尚未注册")
+        if(!deviceId.matches(Regex("[0-9]{1,30}")) || !iid.matches(Regex("[0-9]{1,30}"))) throw IOException("播放裝置尚未註冊")
         val cdid=registerProfile["cdid"]?.takeIf { it.isNotBlank() } ?: deviceProfile()["cdid"].orEmpty()
         val egdi=deviceEgdi.takeIf { it.isNotBlank() }
         val request=if(route==V5_SINGLE_ROUTE) {
@@ -1312,9 +1312,9 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
             Request.Builder().url(signed.url).apply { signed.headers.forEach { (k,v) -> header(k,v) } }.get().build()
         }
         return RequestScope.execute(http.newCall(request)) { response ->
-            if(!response.isSuccessful) throw IOException("播放请求失败（HTTP ${response.code}）")
+            if(!response.isSuccessful) throw IOException("播放請求失敗（HTTP ${response.code}）")
             val bytes=response.body?.bytes() ?: ByteArray(0)
-            if(bytes.size>2*1024*1024) throw IOException("播放信息过大")
+            if(bytes.size>2*1024*1024) throw IOException("播放資訊過大")
             String(bytes,Charsets.UTF_8)
         }
     }
@@ -1339,11 +1339,11 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
             if(base==V5_SINGLE_ROUTE || base==V5_PLAYER_ROUTE || base==V5_TAB_ROUTE) {
                 val attempt=runCatching {
                     val response=v5Request(base,id)
-                    if(response.isBlank()) { empty=true; throw IOException("播放接口暂不可用（空响应）") }
+                    if(response.isBlank()) { empty=true; throw IOException("播放介面暫不可用（空回應）") }
                     val data=JSONObject(response)
                     val code=data.optInt("Code",data.optInt("code",0))
-                    if(code!=0) throw IOException("播放接口暂不可用（${code}）")
-                    videoModelOf(data,id) ?: throw IOException("播放接口暂不可用（没有播放模型）")
+                    if(code!=0) throw IOException("播放介面暫不可用（${code}）")
+                    videoModelOf(data,id) ?: throw IOException("播放介面暫不可用（沒有播放模型）")
                 }
                 val model=attempt.getOrNull()
                 if(model!=null) {
@@ -1353,7 +1353,7 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
                 }
                 routes.failed(base,clock(),empty)
                 allEmpty=allEmpty && empty
-                failure=attempt.exceptionOrNull() as? IOException ?: IOException(attempt.exceptionOrNull()?.message ?: "播放接口暂不可用")
+                failure=attempt.exceptionOrNull() as? IOException ?: IOException(attempt.exceptionOrNull()?.message ?: "播放介面暫不可用")
                 continue
             }
             val attempt=runCatching {
@@ -1376,12 +1376,12 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
                     blankRetry++
                     pause(200L+blankRetry*200L)
                 }
-                if(response.isBlank()) { empty=true; throw IOException("播放接口暂不可用（空响应）") }
+                if(response.isBlank()) { empty=true; throw IOException("播放介面暫不可用（空回應）") }
                 val data=JSONObject(response)
                 val code=data.optInt("Code",data.optInt("code",0))
                 // 业务码非 0 就是这一条路不通（110001 是旧路径的「未知异常」，100001 是参数错误）。
-                if(code!=0) throw IOException("播放接口暂不可用（${code}）")
-                videoModelOf(data,id) ?: throw IOException("播放接口暂不可用（没有播放模型）")
+                if(code!=0) throw IOException("播放介面暫不可用（${code}）")
+                videoModelOf(data,id) ?: throw IOException("播放介面暫不可用（沒有播放模型）")
             }
             val model=attempt.getOrNull()
             if(model!=null) {
@@ -1391,7 +1391,7 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
             }
             routes.failed(base,clock(),empty)
             allEmpty=allEmpty && empty
-            failure=attempt.exceptionOrNull() as? IOException ?: IOException(attempt.exceptionOrNull()?.message ?: "播放接口暂不可用")
+            failure=attempt.exceptionOrNull() as? IOException ?: IOException(attempt.exceptionOrNull()?.message ?: "播放介面暫不可用")
         }
         bytevc2Only?.let { return PlaybackRound(it,null,false) }
         return PlaybackRound(null,failure,allEmpty)
@@ -1434,9 +1434,9 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
         if(direct.isNotEmpty()) return pick(direct,maxQuality)
         val raw=model.opt("fallback_api")
         val fallback=when(raw) { is JSONObject -> raw.str("fallback_api"); is JSONArray -> raw.optString(0); else -> runCatching { JSONObject(raw.toString()).str("fallback_api") }.getOrDefault(raw.toString()) }
-        if(!fallback.startsWith("https://")) throw IOException("播放地址格式异常")
-        val info=JSONObject(text(fallback)).optJSONObject("video_info")?.optJSONObject("data") ?: throw IOException("没有播放资源")
-        if(info.optJSONObject("video_list")==null && info.optJSONArray("video_list")==null) throw IOException("没有可用清晰度")
+        if(!fallback.startsWith("https://")) throw IOException("播放網址格式異常")
+        val info=JSONObject(text(fallback)).optJSONObject("video_info")?.optJSONObject("data") ?: throw IOException("沒有播放資源")
+        if(info.optJSONObject("video_list")==null && info.optJSONArray("video_list")==null) throw IOException("沒有可用畫質")
         return pick(renditions(info),maxQuality)
     }
     private class Rendition(val quality: Int, val url: String, val key: ByteArray?)
@@ -1476,8 +1476,8 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
     }
     private fun pick(rows: List<Rendition>, maxQuality: Int): StreamInfo {
         val sorted=rows.sortedByDescending { it.quality }
-        val selected=sorted.firstOrNull { it.quality<=maxQuality } ?: sorted.lastOrNull() ?: throw IOException("没有电视可播放的清晰度，请稍后再试或选择其他剧集")
-        val quality=if(selected.quality>0) "${selected.quality}P"+(if(selected.quality>maxQuality) "（兼容资源）" else "") else "自动"
+        val selected=sorted.firstOrNull { it.quality<=maxQuality } ?: sorted.lastOrNull() ?: throw IOException("沒有電視可播放的畫質，請稍後再試或選擇其他劇集")
+        val quality=if(selected.quality>0) "${selected.quality}P"+(if(selected.quality>maxQuality) "（相容資源）" else "") else "自動"
         return StreamInfo(selected.url,selected.key,quality)
     }
     /**
@@ -1550,10 +1550,10 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
                 headers["server-channel"]=SERVER_CHANNEL.toString()
                 headers["x-ss-stub"]=""
                 val raw=text(signed.url,Signer.Request(signed.url,headers,body))
-                if(raw.isBlank()) throw IOException("弹幕接口暂无响应")
+                if(raw.isBlank()) throw IOException("彈幕介面暫無回應")
                 val data=JSONObject(raw)
-                if(data.optInt("code",-1)!=0) throw IOException("弹幕接口暂不可用（${data.optInt("code")}）")
-                val payload=data.optJSONObject("data") ?: throw IOException("弹幕数据为空")
+                if(data.optInt("code",-1)!=0) throw IOException("彈幕介面暫不可用（${data.optInt("code")}）")
+                val payload=data.optJSONObject("data") ?: throw IOException("彈幕資料為空")
                 val rows=payload.optJSONArray("data_list")
                 val items=parseDanmakuRows(rows)
                 val info=payload.optJSONObject("common_list_info")
@@ -1561,10 +1561,10 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
                     ?: (startMs+COMMENT_WINDOW_MS)
                 return DanmakuPage(items,next,info?.str("cursor").orEmpty(),info?.optBoolean("has_more",false) ?: false,rawDanmakuRows(rows))
             } catch(e: Exception) {
-                failure=e as? IOException ?: IOException(e.message ?: "弹幕请求失败")
+                failure=e as? IOException ?: IOException(e.message ?: "彈幕請求失敗")
             }
         }
-        throw failure ?: IOException("弹幕接口暂不可用")
+        throw failure ?: IOException("彈幕介面暫不可用")
     }
     companion object {
         /** 弹幕窗口固定 30 秒一个，与平台的 `next_query_danmaku_list_time` 一致。 */
@@ -1615,15 +1615,15 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
             .replace("&amp;","&")
 
         fun extractRouter(html: String): JSONObject {
-            val marker=html.indexOf("_ROUTER_DATA"); if(marker<0) throw IOException("页面没有内容数据")
-            val first=html.indexOf('{',marker); if(first<0) throw IOException("页面数据格式错误")
+            val marker=html.indexOf("_ROUTER_DATA"); if(marker<0) throw IOException("頁面沒有內容資料")
+            val first=html.indexOf('{',marker); if(first<0) throw IOException("頁面資料格式錯誤")
             var depth=0; var quoted=false; var escaped=false
             for(i in first until html.length) {
                 val ch=html[i]
                 if(quoted) { if(escaped) escaped=false else if(ch=='\\') escaped=true else if(ch=='"') quoted=false; continue }
                 when(ch) { '"' -> quoted=true; '{','[' -> depth++; '}',']' -> { depth--; if(depth==0) return JSONObject(html.substring(first,i+1)) } }
             }
-            throw IOException("页面数据不完整")
+            throw IOException("頁面資料不完整")
         }
         fun qualityNumber(value: String): Int = Regex("2160|1440|1080|720|576|540|480|360").find(value)?.value?.toInt() ?: mapOf("1920" to 1080,"1280" to 720,"1024" to 576,"854" to 480,"640" to 360)[value] ?: value.toIntOrNull() ?: 0
     }

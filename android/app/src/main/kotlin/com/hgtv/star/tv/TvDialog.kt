@@ -194,7 +194,7 @@ internal class TvDialog(private val activity: Activity, title: String) {
                 onChoice(index)
             })
             item.setSelectedState(index == selected)
-            item.contentDescription = label + if (index == selected) "，当前选择" else ""
+            item.contentDescription = label + if (index == selected) "，目前選擇" else ""
             items.addView(
                 item,
                 LinearLayout.LayoutParams(-1, -2).apply { if (index > 0) topMargin = dp(TvStyle.GAP_INLINE) }

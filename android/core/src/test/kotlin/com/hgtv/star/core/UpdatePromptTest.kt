@@ -14,7 +14,7 @@ class UpdatePromptTest {
     @Test fun `declining suppresses the prompt only for the installed version`() {
         val declined = UpdatePrompt().decline(installedCode = 24)
         assertTrue("同一版本不再提示", declined.suppressed(24))
-        assertFalse("换了版本就该恢复提示", declined.suppressed(25))
+        assertFalse("換了版本就該恢復提示", declined.suppressed(25))
     }
 
     @Test fun `installing a newer version restores the prompt`() {
@@ -23,13 +23,13 @@ class UpdatePromptTest {
         val afterUpgrade = declined.refresh(installedCode = 25)
         assertFalse(afterUpgrade.declined)
         assertFalse(afterUpgrade.suppressed(25))
-        assertFalse("恢复之后对新版本也照常提示", afterUpgrade.suppressed(26))
+        assertFalse("恢復之後對新版本也照常提示", afterUpgrade.suppressed(26))
     }
 
     @Test fun `refresh keeps the decision while the version is unchanged`() {
         val declined = UpdatePrompt().decline(installedCode = 24)
         val sameVersion = declined.refresh(installedCode = 24)
-        assertTrue("没换版本就继续安静", sameVersion.suppressed(24))
+        assertTrue("沒換版本就繼續安靜", sameVersion.suppressed(24))
         assertEquals(declined, sameVersion)
     }
 

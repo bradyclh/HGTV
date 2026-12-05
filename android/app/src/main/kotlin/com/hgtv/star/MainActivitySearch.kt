@@ -104,7 +104,7 @@ internal fun MainActivity.searchBar(top: LinearLayout,requestFocus: Boolean) {
     // 常规档（48dp / 16sp）摆进去整行会偏高偏长。
     // 最小宽度放开到 [SEARCH_BUTTON_MIN_WIDTH]（按文字宽收紧），
     // 间距用 [TvStyle.GAP_TIGHT]：这两枚按钮与输入框是**一组**，彼此靠近。
-    searchButton=addButton(top,"搜索",size=ButtonSize.COMPACT,gap=TvStyle.GAP_TIGHT) { search() }
+    searchButton=addButton(top,"搜尋",size=ButtonSize.COMPACT,gap=TvStyle.GAP_TIGHT) { search() }
         .apply { minimumWidth=dp(SEARCH_BUTTON_MIN_WIDTH) }
     // 「历史」按钮去掉了：这一行原来挤着「输入框 + 搜索 + 历史」三件，
     // 把右边那排圆形入口挤得只剩一点宽度。搜索历史仍然可用——输入框为空时按「搜索」
@@ -232,7 +232,7 @@ internal fun MainActivity.renderHintRow(items: List<String>) {
             (searchInput as? EditText)?.setText(label)
             runSearch(label)
         }
-        chip.contentDescription="$label，搜索"
+        chip.contentDescription="$label，搜尋"
         chips+=chip
         gapInto(line,chip,lp(-2,-2))
     }
@@ -263,13 +263,13 @@ internal fun MainActivity.runSearch(value: String) {
 }
 internal fun MainActivity.showSearchHistory(anchor: View) {
     val history=library.searches()
-    if(history.isEmpty()) { tvTools.info("搜索历史","搜索过的剧名会保存在这里，最多保留 20 条。",anchor); return }
-    tvTools.choose("搜索历史",history.map { it.query },anchor,{ index -> runSearch(history[index].query) },"清空历史") {
-        tvTools.confirm("清空搜索历史","清除本机保存的搜索词？",anchor) { library.clearSearches() }
+    if(history.isEmpty()) { tvTools.info("搜尋紀錄","搜尋過的劇名會儲存在這裡，最多保留 20 條。",anchor); return }
+    tvTools.choose("搜尋紀錄",history.map { it.query },anchor,{ index -> runSearch(history[index].query) },"清空歷史") {
+        tvTools.confirm("清空搜尋紀錄","清除本機儲存的搜尋詞？",anchor) { library.clearSearches() }
     }
 }
 internal fun MainActivity.manageHistory(series: Series,anchor: View?) {
-    tvTools.choose(series.title,listOf("继续观看",if(library.watched(series.id)) "恢复未看状态" else "标记整剧已看","删除这条记录"),anchor,{ index ->
+    tvTools.choose(series.title,listOf("繼續觀看",if(library.watched(series.id)) "恢復未看狀態" else "標記整劇已看","刪除這條紀錄"),anchor,{ index ->
         when(index) {
             0 -> openDetail(series,true)
             1 -> { library.setWatched(series.id,!library.watched(series.id)); catalogFocus=series.id; showCatalog() }

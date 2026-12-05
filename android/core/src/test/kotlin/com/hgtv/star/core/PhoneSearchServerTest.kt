@@ -23,7 +23,7 @@ class PhoneSearchServerTest {
         PhoneSearchServer("127.0.0.1",{ query=it;received.countDown() }).use { server ->
             val page=request(server)
             assertTrue(page.startsWith("HTTP/1.1 200")); assertTrue(page.contains("Cache-Control: no-store")); assertTrue(page.contains("form-action 'self'"))
-            val value="测试 <script>alert(1)</script>"
+            val value="測試 <script>alert(1)</script>"
             val reply=request(server,"POST",URI(server.url).path+"/submit","query="+URLEncoder.encode(value,"UTF-8"))
             assertTrue(reply.startsWith("HTTP/1.1 200")); assertFalse(reply.contains(value))
             assertTrue(received.await(2,TimeUnit.SECONDS)); assertEquals(value,query)

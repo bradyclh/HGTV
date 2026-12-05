@@ -2,7 +2,7 @@
 package com.hgtv.star.core
 
 enum class VideoFrameMode(val label: String) {
-    FIT("完整画面"), ZOOM("等比铺满"), FILL("拉伸铺满");
+    FIT("完整畫面"), ZOOM("等比鋪滿"), FILL("拉伸鋪滿");
     companion object { fun fromStored(value: String?)=entries.firstOrNull { it.name==value } ?: FIT }
 }
 
@@ -22,6 +22,6 @@ class SleepTimer(private val now: ()->Long) {
         episodesLeft--
         return episodesLeft==0
     }
-    fun label(): String = remainingMillis()?.let { "${(it+59_999)/60_000} 分钟后" }
-        ?: if(episodesLeft>0) "再播完 $episodesLeft 集" else "关闭"
+    fun label(): String = remainingMillis()?.let { "${(it+59_999)/60_000} 分鐘後" }
+        ?: if(episodesLeft>0) "再播完 $episodesLeft 集" else "關閉"
 }

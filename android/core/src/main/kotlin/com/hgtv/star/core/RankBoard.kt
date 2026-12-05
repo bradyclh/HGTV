@@ -28,11 +28,11 @@ enum class RankBoard(
     val route: String,
     val source: String
 ) {
-    COMIC("comic", "漫剧", "热播漫剧", "hot-comic-drama", "来源：红果漫剧热播榜"),
-    HONGGUO("hongguo", "短剧", "热播短剧", "hot-drama", "来源：红果热播榜 · 全站综合热度"),
-    REAL("real", "真人", "热播真人", "hot-real-drama", "来源：红果真人剧热播榜"),
+    COMIC("comic", "漫劇", "熱播漫劇", "hot-comic-drama", "來源：紅果漫劇熱播榜"),
+    HONGGUO("hongguo", "短劇", "熱播短劇", "hot-drama", "來源：紅果熱播榜 · 全站綜合熱度"),
+    REAL("real", "真人", "熱播真人", "hot-real-drama", "來源：紅果真人劇熱播榜"),
     // 「AI剧」与分类页那个大类的写法一致（分类页是 漫剧 / 真人 / AI剧）。
-    AI("ai", "AI剧", "热播AI", "hot-ai-drama", "来源：红果 AI 剧热播榜");
+    AI("ai", "AI劇", "熱播AI", "hot-ai-drama", "來源：紅果 AI 劇熱播榜");
 
     companion object {
         fun fromStored(value: String?) = entries.firstOrNull { it.storedValue == value } ?: COMIC

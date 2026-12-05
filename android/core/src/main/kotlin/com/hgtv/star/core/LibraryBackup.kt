@@ -27,7 +27,7 @@ data class BackupData(val favorites: List<Series>,val history: List<BackupProgre
 object LibraryBackup {
     const val MAX_BYTES=2*1024*1024
     private val idPattern=Regex("[0-9]{1,30}")
-    private fun id(value: String)=value.also { require(idPattern.matches(it)) { "剧集标识无效" } }
+    private fun id(value: String)=value.also { require(idPattern.matches(it)) { "劇集標識無效" } }
     private fun cleanCover(value: String): String=runCatching {
         val uri=URI(value); val host=uri.host.orEmpty().lowercase()
         value.takeIf { it.length<=2048 && uri.scheme=="https" && uri.userInfo==null && host.isNotEmpty() && !host.contains(':') && !host.matches(Regex("[0-9.]+")) && host!="localhost" && !host.endsWith(".local") && !host.endsWith(".lan") && value.none(Char::isISOControl) }.orEmpty()
@@ -40,35 +40,35 @@ object LibraryBackup {
             .put("favorites",JSONArray(data.favorites.map(::seriesJson))).put("history",JSONArray(data.history.map { it.json() }))
             .put("watched",JSONArray(data.watched.intersect((data.favorites.map { it.id }+data.history.map { it.series.id }).toSet()).take(500)))
             .put("searches",JSONArray(SearchHistory.encode(data.searches.map { it.copy(query=cleanText(it.query,80)) }))).put("settings",data.settings.json()).toString()
-        require(result.toByteArray(Charsets.UTF_8).size<=MAX_BYTES) { "备份超过 2 MB 限制" }
+        require(result.toByteArray(Charsets.UTF_8).size<=MAX_BYTES) { "備份超過 2 MB 限制" }
         return result
     }
     private fun JSONObject.number(key: String,max: Long): Long {
-        val value=get(key); require(value is Number) { "数值字段无效" }
+        val value=get(key); require(value is Number) { "數值欄位無效" }
         val decimal=value.toDouble(); val integer=value.toLong()
-        require(decimal.isFinite() && decimal==integer.toDouble() && integer in 0..max) { "数值范围无效" }; return integer
+        require(decimal.isFinite() && decimal==integer.toDouble() && integer in 0..max) { "數值範圍無效" }; return integer
     }
     private fun JSONObject.string(key: String,max: Int): String {
-        val value=get(key); require(value is String && value.length<=max && value.none(Char::isISOControl)) { "文字字段无效" }; return value
+        val value=get(key); require(value is String && value.length<=max && value.none(Char::isISOControl)) { "文字欄位無效" }; return value
     }
     private fun JSONObject.rows(key: String,max: Int): List<JSONObject> {
-        val array=getJSONArray(key); require(array.length()<=max) { "记录数量超过上限" }
+        val array=getJSONArray(key); require(array.length()<=max) { "紀錄數量超過上限" }
         return (0 until array.length()).map { array.getJSONObject(it) }
     }
     private fun series(o: JSONObject): Series = Series(id(o.string("id",30)),o.string("title",200).also { require(it.isNotBlank()) },cleanCover(o.string("cover",2048)),"",o.string("badge",100),o.string("tags",200))
     fun decode(value: String): BackupData {
-        require(value.toByteArray(Charsets.UTF_8).size<=MAX_BYTES) { "备份超过 2 MB 限制" }
+        require(value.toByteArray(Charsets.UTF_8).size<=MAX_BYTES) { "備份超過 2 MB 限制" }
         var depth=0; var quoted=false; var escaped=false
         value.forEach { c ->
             if(escaped) escaped=false
             else if(quoted && c=='\\') escaped=true
             else if(c=='"') quoted=!quoted
-            else if(!quoted) { if(c=='{' || c=='[') { depth++; require(depth<=12) { "备份结构过深" } }; if(c=='}' || c==']') depth-- }
+            else if(!quoted) { if(c=='{' || c=='[') { depth++; require(depth<=12) { "備份結構過深" } }; if(c=='}' || c==']') depth-- }
         }
         val o=JSONObject(value)
-        require(o.getString("format")=="hgtv.library" && o.number("version",1)==1L) { "不支持的备份格式或版本" }
+        require(o.getString("format")=="hgtv.library" && o.number("version",1)==1L) { "不支援的備份格式或版本" }
         val later=if(o.has("later")) o.rows("later",100).map(::series) else emptyList()
-        require(later.distinctBy { it.id }.size==later.size) { "稍后观看包含重复剧集" }
+        require(later.distinctBy { it.id }.size==later.size) { "稍後觀看包含重複劇集" }
         val hidden=if(o.has("hidden")) o.getJSONArray("hidden") else JSONArray()
         require(hidden.length()<=500)
         val hiddenIds=(0 until hidden.length()).map { id(hidden.getString(it)) }.toSet()
@@ -77,7 +77,7 @@ object LibraryBackup {
             val duration=row.number("duration",604_800_000)
             BackupProgress(series(row.getJSONObject("series")),id(row.string("episodeId",30)),row.number("episodeIndex",100_000).toInt(),row.number("position",604_800_000).let { if(duration>0) minOf(it,duration) else it },duration,row.get("completed").also { require(it is Boolean) } as Boolean,row.number("updatedAt",4_102_444_800_000))
         }
-        require(favorites.distinctBy { it.id }.size==favorites.size && history.distinctBy { it.series.id }.size==history.size) { "备份包含重复剧集" }
+        require(favorites.distinctBy { it.id }.size==favorites.size && history.distinctBy { it.series.id }.size==history.size) { "備份包含重複劇集" }
         val watched=o.getJSONArray("watched"); require(watched.length()<=500)
         val watchedIds=(0 until watched.length()).map { id(watched.getString(it)) }.toSet()
         // 搜索历史只有关键词；旧备份里多出来的 `type` 字段直接忽略（不再按类型分开记）。
@@ -86,14 +86,14 @@ object LibraryBackup {
         val quality=settings.number("quality",1080).toInt(); require(quality in PlaybackQuality.options)
         val speed=settings.get("speed"); require(speed is Number && speed.toFloat() in PlaybackSpeed.options)
         val autoNext=settings.get("autoNext"); require(autoNext is Boolean)
-        val type=ContentType.entries.firstOrNull { it.storedValue==settings.getString("type") } ?: error("内容类型无效")
-        val frame=VideoFrameMode.entries.firstOrNull { it.name==settings.getString("frame") } ?: error("画面模式无效")
+        val type=ContentType.entries.firstOrNull { it.storedValue==settings.getString("type") } ?: error("內容類型無效")
+        val frame=VideoFrameMode.entries.firstOrNull { it.name==settings.getString("frame") } ?: error("畫面模式無效")
         // 弹幕显示方式是后加的字段：旧备份没有它，按「全屏弹幕」处理，旧文件仍然能恢复。
         val danmaku=if(settings.has("danmaku")) DanmakuMode.fromStored(settings.optString("danmaku")) else DanmakuMode.FULL
         // 弹幕字号 / 透明度同样是后加字段：旧备份没有它们，按 100% 处理。
         // 新备份里出现越界值时也不报错，直接夹进合法区间（归一由 DanmakuStyle 负责）。
-        val danmakuScale=if(settings.has("danmakuScale")) DanmakuStyle.scale(settings.get("danmakuScale").let { require(it is Number) { "弹幕字号无效" }; it.toFloat() }) else 1f
-        val danmakuAlpha=if(settings.has("danmakuAlpha")) DanmakuStyle.alpha(settings.get("danmakuAlpha").let { require(it is Number) { "弹幕透明度无效" }; it.toFloat() }) else 1f
+        val danmakuScale=if(settings.has("danmakuScale")) DanmakuStyle.scale(settings.get("danmakuScale").let { require(it is Number) { "彈幕字級無效" }; it.toFloat() }) else 1f
+        val danmakuAlpha=if(settings.has("danmakuAlpha")) DanmakuStyle.alpha(settings.get("danmakuAlpha").let { require(it is Number) { "彈幕透明度無效" }; it.toFloat() }) else 1f
         // 弹幕速度也是后加字段：旧备份没有它，按「标准」处理（未知值同样回落到标准档）。
         val danmakuSpeed=DanmakuSpeed.fromStored(settings.optString("danmakuSpeed").takeIf { settings.has("danmakuSpeed") })
         // 按键绑定同样是后加字段：旧备份没有它，按出厂绑定处理。值本身再走一次

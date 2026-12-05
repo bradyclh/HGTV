@@ -33,7 +33,7 @@ import com.hgtv.star.list.showCatalog
 // 逻辑与拆之前逐行一致；改这里等于改 Activity 本体。
 
 internal fun MainActivity.showLibraryError(problem: Throwable) {
-    val body=base(); error(body,problem) { message(base(),"正在读取本机记录…"); loadLibrary() }
+    val body=base(); error(body,problem) { message(base(),"正在讀取本機紀錄…"); loadLibrary() }
 }
 internal fun MainActivity.loadLibrary() {
     libraryLoadError=null
@@ -153,7 +153,7 @@ internal fun MainActivity.skeletonGrid(parent: LinearLayout) {
     val width=((gridContentWidth()-gap*(GRID_COLUMNS-1))/GRID_COLUMNS).toInt()
     val inner=width-dp(2*TvStyle.SOFT_BAND+8)
     val posterHeight=(inner/TvStyle.POSTER_ASPECT).toInt()
-    val grid=column().apply { contentDescription="正在加载…"; setPadding(dp(2),dp(TvStyle.SOFT_BAND),dp(2),0) }
+    val grid=column().apply { contentDescription="正在載入…"; setPadding(dp(2),dp(TvStyle.SOFT_BAND),dp(2),0) }
     fun block(color: Int,radius: Int)=android.graphics.drawable.GradientDrawable().apply { setColor(color); cornerRadius=dp(radius).toFloat() }
     repeat(2) { rowIndex ->
         val line=row().apply { importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
@@ -174,9 +174,9 @@ internal fun MainActivity.skeletonGrid(parent: LinearLayout) {
 internal fun MainActivity.message(parent: LinearLayout,label: String) { parent.addView(text(label,17f,muted).apply { setPadding(pageBleed(),dp(28),pageBleed(),dp(18)) }) }
 /** 加载失败时的说明 + 「重试」按钮；返回那枚按钮，调用方可以把它接进自己的焦点链。 */
 internal fun MainActivity.error(parent: LinearLayout,problem: Throwable,retry: ()->Unit): TvButton {
-    message(parent,"暂时无法加载，请检查网络后重试。")
-    val detail=if(problem is java.net.UnknownHostException) "无法连接内容网站" else if(problem is java.net.SocketTimeoutException) "连接超时" else problem.message.orEmpty().replace(Regex("https?://\\S+"),"[地址]").take(160)
+    message(parent,"暫時無法載入，請檢查網路後重試。")
+    val detail=if(problem is java.net.UnknownHostException) "無法連線內容網站" else if(problem is java.net.SocketTimeoutException) "連線逾時" else problem.message.orEmpty().replace(Regex("https?://\\S+"),"[網址]").take(160)
     parent.addView(text(detail,13f,muted).apply { setPadding(pageBleed(),0,pageBleed(),0) })
     // 重试按钮与上面的提示文字共用同一条内容线：纵向间距由 addButton 给，横向自己补回焦点余量。
-    return addButton(parent,"重试",onClick=retry).apply { (layoutParams as LinearLayout.LayoutParams).leftMargin=pageBleed(); requestFocus() }
+    return addButton(parent,"重試",onClick=retry).apply { (layoutParams as LinearLayout.LayoutParams).leftMargin=pageBleed(); requestFocus() }
 }

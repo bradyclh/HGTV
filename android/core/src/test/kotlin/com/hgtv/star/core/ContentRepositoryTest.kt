@@ -110,7 +110,7 @@ class ContentRepositoryTest {
             when {
                 request.url.host=="example.com" -> fallbackList("h264" to "https://example.com/stream")
                 request.url.encodedPath=="/novel/player/video_model/v1/" -> videoModel("https://example.com/stream")
-                else -> """{"Code":110001,"Message":"未知异常"}"""
+                else -> """{"Code":110001,"Message":"未知異常"}"""
             }
         }
         val stream=repo.stream("123")
@@ -152,7 +152,7 @@ class ContentRepositoryTest {
                 request.url.host=="example.com" -> fallbackList("h264" to "https://example.com/stream")
                 request.url.encodedPath=="/novel/player/video_model/v1/" -> ""
                 request.url.encodedPath=="/novel/player/multi_video_model/preload/v1/" -> legacyVideoModel("https://example.com/stream")
-                else -> """{"Code":110001,"Message":"未知异常"}"""
+                else -> """{"Code":110001,"Message":"未知異常"}"""
             }
         }
         assertEquals("https://example.com/stream",repo.stream("123").url)
@@ -196,7 +196,7 @@ class ContentRepositoryTest {
             when {
                 request.url.host=="example.com" -> fallbackList("h264" to "https://example.com/legacy")
                 request.url.encodedPath=="/novel/player/multi_video_model/v1/" -> legacyVideoModel("https://example.com/legacy")
-                else -> """{"Code":110001,"Message":"未知异常"}"""
+                else -> """{"Code":110001,"Message":"未知異常"}"""
             }
         }
         assertEquals("https://example.com/legacy",repo.stream("123").url)
@@ -205,7 +205,7 @@ class ContentRepositoryTest {
 
     /** 五条路都只有业务错误码或空响应时必须如实报错，不能把空 data 当成成功往下走。 */
     @Test fun playbackReportsFailureWhenEveryRouteAnswersWithABusinessError() {
-        val repo=repository { """{"Code":110001,"Message":"未知异常","BaseResp":{"StatusCode":110001}}""" }
+        val repo=repository { """{"Code":110001,"Message":"未知異常","BaseResp":{"StatusCode":110001}}""" }
         assertThrows(IOException::class.java) { repo.stream("123") }
     }
 
@@ -227,7 +227,7 @@ class ContentRepositoryTest {
         val repo=streamRepository(Triple(720,"bytevc2","https://example.com/unsupported"),Triple(1080,"bytevc1","https://example.com/hevc"))
         val result=repo.stream("123",720)
         assertEquals("https://example.com/hevc",result.url)
-        assertEquals("1080P（兼容资源）",result.quality)
+        assertEquals("1080P（相容資源）",result.quality)
     }
 
     @Test fun compatibleLowerQualityWinsBeforeHigherResolutionFallback() {
@@ -254,7 +254,7 @@ class ContentRepositoryTest {
 
     private fun rankPayload(page: Int = 1, totalPages: Int = 2) = JSONObject()
         .put("isSuccess",true)
-        .put("rankList",JSONArray().put(JSONObject().put("seriesId","123").put("title","测试漫剧")
+        .put("rankList",JSONArray().put(JSONObject().put("seriesId","123").put("title","測試漫劇")
             .put("cover","https:\\u002F\\u002Fexample.com\\u002Fcover.jpg")
             .put("episodeCount",12).put("tags",JSONArray().put("玄幻"))))
         .put("pagination",JSONObject().put("pageNum",page).put("totalPages",totalPages))
@@ -263,7 +263,7 @@ class ContentRepositoryTest {
         "<script data-fn-name=\"$name\" data-fn-args=\"${args.toString().replace("&","&amp;").replace("\"","&quot;")}\"></script>"
 
     /** 给榜单里的第一条补上名次与热度（真实响应里这两个字段来自榜单自己，不是客户端编的）。 */
-    private fun withRank(payload: JSONObject,rank: Int=1,heat: String="5746万热度"): JSONObject {
+    private fun withRank(payload: JSONObject,rank: Int=1,heat: String="5746萬熱度"): JSONObject {
         payload.getJSONArray("rankList").getJSONObject(0).put("rank",rank).put("heatText",heat)
         return payload
     }
@@ -274,7 +274,7 @@ class ContentRepositoryTest {
             .put("routerDataFnName","p").put("routerDataFnArgs",JSONArray().put(payload.toString())))))
 
     /** 已渲染 DOM 形态的榜单页（漫剧榜实测走的就是这一条）。 */
-    private fun renderedRank(page: Int, board: RankBoard = RankBoard.COMIC, heat: String = "5746万热度") =
+    private fun renderedRank(page: Int, board: RankBoard = RankBoard.COMIC, heat: String = "5746萬熱度") =
         """<script>_ROUTER_DATA={"loaderData":{"rank_${board.route}/page":{"rankKey":"${board.storedValue}","pageNum":$page,"updatedText":"今日已更新"}}};</script>
                 <article aria-labelledby="rank-title-123"><span class="pc-badge-number-example">21</span>
                 <h2 id="rank-title-123">漫剧</h2><p class="pc-metrics-example"><span>$heat</span></p></article>
@@ -282,7 +282,7 @@ class ContentRepositoryTest {
 
     @Test fun comicRankingPreservesSourceRankHeatAndUpdateRatherThanRenumbering() {
         val payload=rankPayload(2,5)
-        payload.getJSONArray("rankList").getJSONObject(0).put("rank",23).put("heatText","5746万热度")
+        payload.getJSONArray("rankList").getJSONObject(0).put("rank",23).put("heatText","5746萬熱度")
         val repo=repository { request ->
             assertEquals("/rank/hot-comic-drama",request.url.encodedPath)
             assertEquals("2",request.url.queryParameter("page"))
@@ -290,7 +290,7 @@ class ContentRepositoryTest {
         }
         val result=repo.rank(2,RankBoard.COMIC)
         assertNotNull(result.ranking)
-        assertEquals(RankPosition(23,"5746万热度"),result.ranking!!.positions["123"])
+        assertEquals(RankPosition(23,"5746萬熱度"),result.ranking!!.positions["123"])
         assertEquals(5,result.ranking.totalPages)
         assertEquals("9月22日已更新",result.ranking.updatedText)
         assertTrue(result.hasMore)
@@ -308,7 +308,7 @@ class ContentRepositoryTest {
         val repo=repository { renderedRank(2) }
         val result=repo.rank(2,RankBoard.COMIC)
         assertNotNull(result.ranking)
-        assertEquals(RankPosition(21,"5746万热度"),result.ranking!!.positions["123"])
+        assertEquals(RankPosition(21,"5746萬熱度"),result.ranking!!.positions["123"])
         assertEquals(5,result.ranking.totalPages)
         assertEquals("今日已更新",result.ranking.updatedText)
     }
@@ -337,7 +337,7 @@ class ContentRepositoryTest {
             currentRank(rankPayload(2,2))
         }
         val page=repo.rank(2,RankBoard.COMIC)
-        assertEquals("测试漫剧",page.items.single().title)
+        assertEquals("測試漫劇",page.items.single().title)
         assertEquals("https://example.com/cover.jpg",page.items.single().cover)
         assertEquals("全 12 集",page.items.single().badge)
         assertFalse(page.hasMore)
@@ -415,19 +415,19 @@ class ContentRepositoryTest {
             val page=request.url.queryParameter("page") ?: "1"
             val id=if(page=="1") "1" else "2"
             """<script>_ROUTER_DATA={"loaderData":{"category_$":{"recommendList":[
-                {"video_data":{"series_id":"$id","series_name":"玄幻漫剧","episode_cnt":9}}],
+                {"video_data":{"series_id":"$id","series_name":"玄幻漫劇","episode_cnt":9}}],
                 "pagination":{"pageNum":$page,"totalPages":3}}}};</script>"""
         }
         val first=repo.category("comic-drama/fantasy")
         assertEquals("/category/comic-drama/fantasy",requests[0].url.encodedPath)
-        assertNull("第 1 页不带 page 参数",requests[0].url.queryParameter("page"))
-        assertEquals("玄幻漫剧",first.items.single().title)
+        assertNull("第 1 頁不帶 page 參數",requests[0].url.queryParameter("page"))
+        assertEquals("玄幻漫劇",first.items.single().title)
         assertTrue(first.hasMore)
-        assertNull("分类页没有名次",first.ranking)
+        assertNull("分類頁沒有名次",first.ranking)
 
         val last=repo.category("comic-drama/fantasy",3)
         assertEquals("3",requests[1].url.queryParameter("page"))
-        assertFalse("最后一页不再有下一页",last.hasMore)
+        assertFalse("最後一頁不再有下一頁",last.hasMore)
     }
 
     /** 分类路径与页码都要校验：空路径、超长路径、越界页码直接拒绝，不发请求。 */
@@ -461,7 +461,7 @@ class ContentRepositoryTest {
             }
             val page=repo.rank(1,board)
             assertEquals(board.label,page.items.single().title)
-            assertEquals(RankPosition(1,"5746万热度"),page.ranking!!.positions["123"])
+            assertEquals(RankPosition(1,"5746萬熱度"),page.ranking!!.positions["123"])
             assertEquals(board.label,page.ranking!!.updatedText.ifBlank { board.label })
         }
     }
@@ -489,7 +489,7 @@ class ContentRepositoryTest {
 
     private fun searchTab(type: Int,id: String) = JSONObject().put("tab_type",type).put("has_more",true)
         .put("data",JSONArray().put(JSONObject().put("video_data",JSONArray().put(JSONObject()
-            .put("series_id",id).put("title","测试剧集").put("episode_cnt",8)))))
+            .put("series_id",id).put("title","測試劇集").put("episode_cnt",8)))))
 
     @Test fun comicSearchRequestsAndSelectsOnlyComicTab() {
         var requests=0
@@ -508,7 +508,7 @@ class ContentRepositoryTest {
     @Test fun emptyComicSearchDoesNotFallBackToShortResults() {
         var requests=0
         val repo=repository { requests++; """{"code":0,"search_tabs":[{"tab_type":19,"data":[],"has_more":false}]}""" }
-        assertTrue(repo.search("无结果",1,ContentType.COMIC).items.isEmpty())
+        assertTrue(repo.search("無結果",1,ContentType.COMIC).items.isEmpty())
         assertEquals(1,requests)
     }
 
@@ -521,7 +521,7 @@ class ContentRepositoryTest {
         val repo=repository { request ->
             paths+=request.url.encodedPath
             if(paths.size==1) """{"code":0,"search_tabs":[{"tab_type":11,"data":[]}]}"""
-            else """<script>_ROUTER_DATA={"loaderData":{"search_(keyword)/page":{"searchList":[{"video_data":{"series_id":"888","series_name":"漫剧测试","episode_cnt":12}}]}}};</script>"""
+            else """<script>_ROUTER_DATA={"loaderData":{"search_(keyword)/page":{"searchList":[{"video_data":{"series_id":"888","series_name":"漫劇測試","episode_cnt":12}}]}}};</script>"""
         }
         val result=repo.search("修仙",1,ContentType.COMIC)
         assertEquals(listOf("888"),result.items.map { it.id })
@@ -543,15 +543,15 @@ class ContentRepositoryTest {
             when {
                 // App 搜索接口：HTTP 200 + 空响应体
                 request.url.encodedPath.contains("bookapi") -> ""
-                request.url.encodedPath.contains("search") -> """<script>_ROUTER_DATA={"loaderData":{"search_(keyword)/page":{"searchList":[{"video_data":{"series_id":"1","series_name":"聚宝仙盆","episode_cnt":99}}]}}};</script>"""
-                page=="1" -> """<script>_ROUTER_DATA={"loaderData":{"category_$":{"recommendList":[{"series_id":"1","series_name":"聚宝仙盆"},{"series_id":"2","series_name":"别的剧"}],"pagination":{"totalPages":3}}}};</script>"""
-                page=="2" -> """<script>_ROUTER_DATA={"loaderData":{"category_$":{"recommendList":[{"series_id":"3","series_name":"聚宝仙炉"}],"pagination":{"totalPages":3}}}};</script>"""
-                else -> """<script>_ROUTER_DATA={"loaderData":{"category_$":{"recommendList":[{"series_id":"4","series_name":"聚宝仙盆第二季"}],"pagination":{"totalPages":3}}}};</script>"""
+                request.url.encodedPath.contains("search") -> """<script>_ROUTER_DATA={"loaderData":{"search_(keyword)/page":{"searchList":[{"video_data":{"series_id":"1","series_name":"聚寶仙盆","episode_cnt":99}}]}}};</script>"""
+                page=="1" -> """<script>_ROUTER_DATA={"loaderData":{"category_$":{"recommendList":[{"series_id":"1","series_name":"聚寶仙盆"},{"series_id":"2","series_name":"別的劇"}],"pagination":{"totalPages":3}}}};</script>"""
+                page=="2" -> """<script>_ROUTER_DATA={"loaderData":{"category_$":{"recommendList":[{"series_id":"3","series_name":"聚寶仙爐"}],"pagination":{"totalPages":3}}}};</script>"""
+                else -> """<script>_ROUTER_DATA={"loaderData":{"category_$":{"recommendList":[{"series_id":"4","series_name":"聚寶仙盆第二季"}],"pagination":{"totalPages":3}}}};</script>"""
             }
         }
-        assertEquals(listOf("1"),repo.search("聚宝",1,ContentType.COMIC).items.map { it.id })
+        assertEquals(listOf("1"),repo.search("聚寶",1,ContentType.COMIC).items.map { it.id })
         // 第 2 页一次往后扫 3 页目录：目录第 1 页的「聚宝仙盆」已经发过了，只接住新命中的两部。
-        val second=repo.search("聚宝",2,ContentType.COMIC)
+        val second=repo.search("聚寶",2,ContentType.COMIC)
         assertEquals(listOf("3","4"),second.items.map { it.id })
         // 目录一共 3 页，这一轮已经扫到末尾，hasMore 必须收掉：界面上的「已显示全部」才是真的。
         assertFalse(second.hasMore)
@@ -563,9 +563,9 @@ class ContentRepositoryTest {
         val repo=repository { request ->
             paths+=request.url.encodedPath
             if(paths.size==1) throw IOException("offline")
-            """<script>_ROUTER_DATA={"loaderData":{"search_page":{"searchList":[{"series_id":"456","series_name":"测试短剧"}]}}}};</script>"""
+            """<script>_ROUTER_DATA={"loaderData":{"search_page":{"searchList":[{"series_id":"456","series_name":"測試短劇"}]}}}};</script>"""
         }
-        assertEquals("456",repo.search("短剧",1,ContentType.SHORT).items.single().id)
+        assertEquals("456",repo.search("短劇",1,ContentType.SHORT).items.single().id)
         assertEquals(2,paths.size)
     }
 
@@ -581,8 +581,8 @@ class ContentRepositoryTest {
             when {
                 // App 搜索接口：HTTP 200 + 空响应体
                 request.url.encodedPath.contains("bookapi") -> ""
-                request.url.encodedPath.contains("search") -> """<script>_ROUTER_DATA={"loaderData":{"search_(keyword)/page":{"searchList":[{"video_data":{"series_id":"777","series_name":"测试漫剧","episode_cnt":9}}]}}};</script>"""
-                else -> """<script>_ROUTER_DATA={"loaderData":{"category_$":{"recommendList":[{"series_id":"778","series_name":"修仙漫剧第二季"}],"pagination":{"totalPages":1}}}};</script>"""
+                request.url.encodedPath.contains("search") -> """<script>_ROUTER_DATA={"loaderData":{"search_(keyword)/page":{"searchList":[{"video_data":{"series_id":"777","series_name":"測試漫劇","episode_cnt":9}}]}}};</script>"""
+                else -> """<script>_ROUTER_DATA={"loaderData":{"category_$":{"recommendList":[{"series_id":"778","series_name":"修仙漫劇第二季"}],"pagination":{"totalPages":1}}}};</script>"""
             }
         }
         assertEquals(listOf("777"),repo.search("修仙",1,ContentType.COMIC).items.map { it.id })

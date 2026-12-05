@@ -28,21 +28,21 @@ object CategoryCatalog {
         listOf(CategoryTag("全部",path)) + entries.map { CategoryTag(it.first,"$path/${it.second}") }
 
     val groups: List<CategoryGroup> = listOf(
-        CategoryGroup("漫剧","comic-drama",tags("comic-drama",
-            "脑洞" to "creative","玄幻" to "fantasy","剧情" to "drama","末世" to "apocalypse",
-            "豪门" to "wealthy-family","奇幻" to "wonder","科幻" to "sci-fi","冒险" to "adventure")),
+        CategoryGroup("漫劇","comic-drama",tags("comic-drama",
+            "腦洞" to "creative","玄幻" to "fantasy","劇情" to "drama","末世" to "apocalypse",
+            "豪門" to "wealthy-family","奇幻" to "wonder","科幻" to "sci-fi","冒險" to "adventure")),
         // 大类名写「真人」而不是「真人剧」：与榜单页那四枚芯片（漫剧 / 短剧 / 真人 / AI）同一套写法，
         // 两个页面上同一个片库分类的名字因此一致。
         CategoryGroup("真人","real-drama",tags("real-drama",
-            "爱情" to "romance","年代" to "period","逆袭" to "comeback","传奇" to "legend",
-            "成长" to "growth","家庭" to "family","家族" to "clan","萌宝" to "cute-kids",
-            "悬疑" to "suspense","惊悚" to "thriller","恐怖" to "horror","志怪" to "supernatural",
-            "古装" to "costume","玄幻" to "fantasy","奇幻" to "wonder","都市" to "urban",
-            "青春" to "youth","喜剧" to "comedy","科幻" to "sci-fi","灾难" to "disaster",
-            "动作冒险" to "action-adventure","战争" to "war","综艺" to "variety","剧情" to "drama")),
-        CategoryGroup("AI剧","ai-drama",tags("ai-drama",
-            "脑洞" to "creative","玄幻" to "fantasy","剧情" to "drama","末世" to "apocalypse",
-            "豪门" to "wealthy-family","奇幻" to "wonder","科幻" to "sci-fi","冒险" to "adventure"))
+            "愛情" to "romance","年代" to "period","逆襲" to "comeback","傳奇" to "legend",
+            "成長" to "growth","家庭" to "family","家族" to "clan","萌寶" to "cute-kids",
+            "懸疑" to "suspense","驚悚" to "thriller","恐怖" to "horror","志怪" to "supernatural",
+            "古裝" to "costume","玄幻" to "fantasy","奇幻" to "wonder","都市" to "urban",
+            "青春" to "youth","喜劇" to "comedy","科幻" to "sci-fi","災難" to "disaster",
+            "動作冒險" to "action-adventure","戰爭" to "war","綜藝" to "variety","劇情" to "drama")),
+        CategoryGroup("AI劇","ai-drama",tags("ai-drama",
+            "腦洞" to "creative","玄幻" to "fantasy","劇情" to "drama","末世" to "apocalypse",
+            "豪門" to "wealthy-family","奇幻" to "wonder","科幻" to "sci-fi","冒險" to "adventure"))
     )
 
     /** 默认选中：第一组的「全部」。 */

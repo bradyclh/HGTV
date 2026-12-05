@@ -66,10 +66,10 @@ internal const val REQUEST_ACCOUNT_FILE=0x51
  * 走 App 接口（见 `ContentRepository.accountData`），本机记录不受影响。
  */
 internal val ACCOUNT_TABS = listOf(
-"history" to "历史",
+"history" to "歷史",
 "favorites" to "收藏",
-"likes" to "点赞",
-"reserves" to "预约"
+"likes" to "按讚",
+"reserves" to "預約"
 )
 
 /**
@@ -81,7 +81,7 @@ internal val ACCOUNT_TABS = listOf(
 internal const val HEADER_SHOW_THRESHOLD=12
 
 /** 需要登录态的功能在未导入凭据时的统一提示。 */
-internal const val SIGN_IN_TOAST="需要先在「我的」页导入账号参数（sessionid）"
+internal const val SIGN_IN_TOAST="需要先在「我的」頁匯入帳號參數（sessionid）"
 
 /** 「我的」页导航栏里那个圆形头像的直径（与工具条同一行，不能比圆形入口大）。 */
 internal const val PROFILE_AVATAR=40
@@ -104,7 +104,7 @@ internal const val CHIP_ROW_HEIGHT=68
  * 正文是 20sp 粗体，提示跟着那么大会被截断成半句（「输入剧名或关键词（遥控器选字 / 外接…」）；
  * 提示单独降到 [SEARCH_HINT_TEXT]，整句「怎么打字」的说明就都放得下了。
  */
-internal const val SEARCH_HINT="输入剧名或关键词 · 遥控器方向键选字，也可外接键盘"
+internal const val SEARCH_HINT="輸入劇名或關鍵詞 · 遙控器方向鍵選字，也可外接鍵盤"
 internal const val SEARCH_HINT_TEXT=12f
 
 /**
@@ -222,4 +222,4 @@ internal const val SCROLL_MEMORY=24
 internal const val EXIT_CONFIRM_WINDOW_MS=2000L
 
 /** 首页按第一次返回时的提示（走 [TvTools.toast]，不吃焦点、不吃按键）。 */
-internal const val EXIT_TOAST="再按一次返回键退出"
+internal const val EXIT_TOAST="再按一次返回鍵離開"

@@ -121,7 +121,7 @@ class TvTools(private val activity: Activity) {
     fun confirm(title: String,message: String,anchor: View?,action: ()->Unit) {
         val next=TvDialog(activity,title).message(message)
         next.button("取消") {}
-        next.button("确认") { action() }
+        next.button("確認") { action() }
         open(next,anchor)
     }
     fun choose(title: String,labels: List<String>,anchor: View?,onChoice: (Int)->Unit,extra: String?=null,onExtra: ()->Unit={}) {
@@ -140,7 +140,7 @@ class TvTools(private val activity: Activity) {
         val pixels=IntArray(360*360) { i->if(bits[i%360,i/360]) Color.BLACK else Color.WHITE }
         val code=ImageView(activity).apply {
             setImageBitmap(Bitmap.createBitmap(pixels,360,360,Bitmap.Config.ARGB_8888))
-            contentDescription="二维码"
+            contentDescription="QR 碼"
         }
         val inset=dp(TvStyle.SOFT_BAND)+dp(TvStyle.GAP_TIGHT)
         return FrameLayout(activity).apply {
@@ -179,21 +179,21 @@ class TvTools(private val activity: Activity) {
     fun phoneInput(anchor: View?,submit: (String)->Unit) {
         val address=lanAddress()
         if(address==null) {
-            info("手机输入","请让电视和手机连接同一局域网（Wi-Fi 或有线网络）后重试。",anchor); return
+            info("手機輸入","請讓電視和手機連線同一區域網路（Wi-Fi 或有線網路）後重試。",anchor); return
         }
-        val next=TvDialog(activity,"手机输入剧名")
-        next.button("关闭")
-        val status=label("正在生成二维码…"); next.content.addView(status)
+        val next=TvDialog(activity,"手機輸入劇名")
+        next.button("關閉")
+        val status=label("正在產生QR 碼…"); next.content.addView(status)
         open(next,anchor)
         worker.execute {
             try {
-                val session=PhoneSearchServer(address,{ query -> main.post { if(dialog===next) { next.dismiss(); submit(query) } } },{ main.post { if(dialog===next) { next.content.removeAllViews(); next.content.addView(label("二维码已过期，请关闭后重新打开。")) } } })
+                val session=PhoneSearchServer(address,{ query -> main.post { if(dialog===next) { next.dismiss(); submit(query) } } },{ main.post { if(dialog===next) { next.content.removeAllViews(); next.content.addView(label("QR 碼已過期，請關閉後重新開啟。")) } } })
                 main.post {
                     if(dialog!==next) { session.close(); return@post }
                     phone=session; next.content.removeAllViews()
-                    scanBody("手机扫码后用浏览器打开，输入剧名发送到电视。\n需连接同一局域网；关闭窗口即失效，最长 5 分钟。",session.url,next.content)
+                    scanBody("手機掃描 QR 碼後用瀏覽器開啟，輸入劇名發送到電視。\n需連線同一區域網路；關閉視窗即失效，最長 5 分鐘。",session.url,next.content)
                 }
-            } catch(_: Exception) { main.post { if(dialog===next) status.text="无法开启手机输入，请检查网络后重试。" } }
+            } catch(_: Exception) { main.post { if(dialog===next) status.text="無法開啟手機輸入，請檢查網路後重試。" } }
         }
     }
     /**
@@ -203,11 +203,11 @@ class TvTools(private val activity: Activity) {
      * 搜索直接使用 App 搜索接口（按 tab 分开取、可继续翻页）。口令在手机上粘贴。
      */
     fun searchSession(anchor: View?,current: String,save: (String)->Unit,clear: ()->Unit) {
-        val next=TvDialog(activity,"搜索登录态")
-        next.message("可选。不填也能搜索：搜索会退回官网搜索（第 1 页约 10 条），第 2 页起从片库目录里补。\n\n填上 App 抓到的 x-tt-token 后，搜索直接使用 App 搜索接口：一次 20 条、可以一直往下翻（两个 tab 的结果合并去重后一起显示）。\n\n口令只保存在本机、只用于搜索请求，不进备份文件。")
+        val next=TvDialog(activity,"搜尋登入狀態")
+        next.message("可選。不填也能搜尋：搜尋會退回官網搜尋（第 1 頁約 10 條），第 2 頁起從片庫目錄裡補。\n\n填上 App 抓到的 x-tt-token 後，搜尋直接使用 App 搜尋介面：一次 20 條、可以一直往下翻（兩個 tab 的結果合併去重後一起顯示）。\n\ntoken只儲存在本機、只用於搜尋請求，不進備份檔案。")
         next.button("取消") {}
-        if(current.isNotBlank()) next.button("清除口令") { clear() }
-        next.button("手机填写") { sessionToken(anchor) { save(it) } }
+        if(current.isNotBlank()) next.button("清除token") { clear() }
+        next.button("手機填寫") { sessionToken(anchor) { save(it) } }
         open(next,anchor)
     }
     /**
@@ -217,21 +217,21 @@ class TvTools(private val activity: Activity) {
     fun sessionToken(anchor: View?,save: (String)->Unit) {
         val address=lanAddress()
         if(address==null) {
-            info("搜索登录态","请让电视和手机连接同一局域网（Wi-Fi 或有线网络）后重试。",anchor); return
+            info("搜尋登入狀態","請讓電視和手機連線同一區域網路（Wi-Fi 或有線網路）後重試。",anchor); return
         }
-        val next=TvDialog(activity,"填写搜索登录态")
-        next.button("关闭")
-        val status=label("正在生成二维码…"); next.content.addView(status)
+        val next=TvDialog(activity,"填寫搜尋登入狀態")
+        next.button("關閉")
+        val status=label("正在產生QR 碼…"); next.content.addView(status)
         open(next,anchor)
         worker.execute {
             try {
-                val session=PhoneSearchServer(address,{ token -> main.post { if(dialog===next) { next.dismiss(); save(token) } } },{ main.post { if(dialog===next) { next.content.removeAllViews(); next.content.addView(label("二维码已过期，请关闭后重新打开。")) } } },form=PhoneSearchServer.Form.sessionToken)
+                val session=PhoneSearchServer(address,{ token -> main.post { if(dialog===next) { next.dismiss(); save(token) } } },{ main.post { if(dialog===next) { next.content.removeAllViews(); next.content.addView(label("QR 碼已過期，請關閉後重新開啟。")) } } },form=PhoneSearchServer.Form.sessionToken)
                 main.post {
                     if(dialog!==next) { session.close(); return@post }
                     phone=session; next.content.removeAllViews()
-                    scanBody("手机扫码后用浏览器打开，粘贴 App 抓到的 x-tt-token（整段 Cookie 也可以）。\n只用于搜索请求；需连接同一局域网，关闭窗口即失效，最长 5 分钟。",session.url,next.content)
+                    scanBody("手機掃描 QR 碼後用瀏覽器開啟，貼上 App 抓到的 x-tt-token（整段 Cookie 也可以）。\n只用於搜尋請求；需連線同一區域網路，關閉視窗即失效，最長 5 分鐘。",session.url,next.content)
                 }
-            } catch(_: Exception) { main.post { if(dialog===next) status.text="无法开启手机填写，请检查网络后重试。" } }
+            } catch(_: Exception) { main.post { if(dialog===next) status.text="無法開啟手機填寫，請檢查網路後重試。" } }
         }
     }
     /**
@@ -244,14 +244,14 @@ class TvTools(private val activity: Activity) {
         // 先让用户挑方式：本机文件（电视上已存了 cookieStore.xml）、手机扫码上传，
         // 或者直接手填 sessionid。三者最终都归一到「一段文本」，
         // 由调用方解析（见 `MainActivity.parseCredentials`）。
-        val pick=TvDialog(activity,"导入账号参数")
-        pick.message("需要红果 App 的 cookieStore.xml，或者整段 Cookie；也可以只填 sessionid。\n\n三种方式：\n· 本机文件 —— 电视上已经有这个文件时用（U 盘 / 文件管理应用放进来的）；\n· 手机扫码 —— 手机与电视连同一局域网，用手机把文件或口令传过来；\n· 输入 sessionid —— 只拿到那一串时直接手填（其余字段平台不校验）。")
+        val pick=TvDialog(activity,"匯入帳號參數")
+        pick.message("需要紅果 App 的 cookieStore.xml，或者整段 Cookie；也可以只填 sessionid。\n\n三種方式：\n· 本機檔案 —— 電視上已經有這個檔案時用（U 盤 / 檔案管理應用程式放進來的）；\n· 手機掃描 QR 碼 —— 手機與電視連同一區域網路，用手機把檔案或token傳過來；\n· 輸入 sessionid —— 只拿到那一串時直接手填（其餘欄位平台不驗證）。")
         pick.button("取消") {}
-        pick.button("手机扫码") { phoneUpload(anchor,onImport) }
-        pick.button("本机文件") { onLocalFile() }
+        pick.button("手機掃描 QR 碼") { phoneUpload(anchor,onImport) }
+        pick.button("本機檔案") { onLocalFile() }
         // 弹窗里所有按钮都用常态档：PRIMARY 是「常亮的亮面板」，在一排按钮里看起来
         // 就像「一直处于焦点」——这一行有四个按钮，突出其中一个只会让人误以为焦点已经在它上面。
-        pick.button("输入 sessionid") { sessionIdEntry(anchor,onImport) }
+        pick.button("輸入 sessionid") { sessionIdEntry(anchor,onImport) }
         open(pick,anchor)
     }
     /**
@@ -265,11 +265,11 @@ class TvTools(private val activity: Activity) {
      * 粘贴整段 Cookie 或整行 `sessionid=…` 也认（[normalizeSessionId] 会剥掉前缀与空白）。
      */
     private fun sessionIdEntry(anchor: View?,onImport: (String)->Unit) {
-        val next=TvDialog(activity,"输入 sessionid")
-        next.message("填红果 App 登录态里的 sessionid：**32 位十六进制**，形如 cf98cf3cd41f0b56188dd3f2226a10c4。\n\n" +
-            "在 cookieStore.xml 里搜 sessionid 会看到 19 条同名的（不同网址下各一份），值都一样，挑任意一条即可——" +
-            "但**不要粘那一长串十六进制**（那是 App 的序列化数据）。\n" +
-            "整行 <string …>、整段 Cookie、或直接填那 32 位，这三种都认。")
+        val next=TvDialog(activity,"輸入 sessionid")
+        next.message("填紅果 App 登入狀態裡的 sessionid：**32 位十六進位**，形如 cf98cf3cd41f0b56188dd3f2226a10c4。\n\n" +
+            "在 cookieStore.xml 裡搜 sessionid 會看到 19 條同名的（不同網址下各一份），值都一樣，挑任意一條即可——" +
+            "但**不要貼那一長串十六進位**（那是 App 的序列化資料）。\n" +
+            "整行 <string …>、整段 Cookie、或直接填那 32 位，這三種都認。")
         // 输入框占满整行、高度与常规按钮同档（56dp + 柔光带）：只在正文里放一行
         // `wrap_content` 的 EditText 会被压成一条细槽，字都挤在里面。
         val input=sessionIdField()
@@ -277,14 +277,14 @@ class TvTools(private val activity: Activity) {
             .apply { topMargin=dp(TvStyle.GAP_BLOCK) })
         // 输入框下面一行小字：把「只用填这一项」这件事说清楚，省得用户去找整个文件。
         next.content.addView(
-            label("服务端只校验这一项，填对就能显示账号信息。",12f),
+            label("伺服器端只驗證這一項，填對就能顯示帳號資訊。",12f),
             LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(TvStyle.GAP_TIGHT) }
         )
         val cancel=next.button("取消") {}
         // 同上：弹窗里按钮一律常态。`keepOpen` 让它点完不关（校验失败时还要留在框里）。
-        val submit=next.button("导入",keepOpen=true) {
+        val submit=next.button("匯入",keepOpen=true) {
             val value=normalizeSessionId(input.text.toString())
-            if(value.isEmpty()) { input.error="请填 sessionid"; return@button }
+            if(value.isEmpty()) { input.error="請填 sessionid"; return@button }
             next.dismiss()
             onImport(value)
         }
@@ -304,7 +304,7 @@ class TvTools(private val activity: Activity) {
         val band=dp(TvStyle.SOFT_BAND)
         val view=EditText(activity).apply {
             id=View.generateViewId()
-            hint="在此粘贴 sessionid，或整段 Cookie"
+            hint="在此貼上 sessionid，或整段 Cookie"
             // 字号比按钮正文大一档（20sp）：这一行是弹窗里唯一要读的东西，
             // 32 位十六进制串在小字下很难核对。
             textSize=SESSION_FIELD_TEXT
@@ -342,60 +342,60 @@ class TvTools(private val activity: Activity) {
     private fun phoneUpload(anchor: View?,onImport: (String)->Unit) {
         val address=lanAddress()
         if(address==null) {
-            info("导入账号参数","请让电视和手机连接同一局域网（Wi-Fi 或有线网络）后重试。",anchor); return
+            info("匯入帳號參數","請讓電視和手機連線同一區域網路（Wi-Fi 或有線網路）後重試。",anchor); return
         }
-        val next=TvDialog(activity,"手机上传账号参数")
-        next.button("关闭")
-        val status=label("正在生成二维码…"); next.content.addView(status)
+        val next=TvDialog(activity,"手機上傳帳號參數")
+        next.button("關閉")
+        val status=label("正在產生QR 碼…"); next.content.addView(status)
         open(next,anchor)
         worker.execute {
             try {
                 val session=AccountImportServer(address,{ text -> main.post { if(dialog===next) { next.dismiss(); onImport(text) } } },
-                    { main.post { if(dialog===next) { next.content.removeAllViews(); next.content.addView(label("二维码已过期，请关闭后重新打开。")) } } })
+                    { main.post { if(dialog===next) { next.content.removeAllViews(); next.content.addView(label("QR 碼已過期，請關閉後重新開啟。")) } } })
                 main.post {
                     if(dialog!==next) { session.close(); return@post }
                     phone=session; next.content.removeAllViews()
-                    scanBody("手机扫码后用浏览器打开，上传红果 App 的 cookieStore.xml，或粘贴整段 Cookie。\n只保存在电视本机；需连接同一局域网，关闭窗口即失效，最长 5 分钟。",session.url,next.content)
+                    scanBody("手機掃描 QR 碼後用瀏覽器開啟，上傳紅果 App 的 cookieStore.xml，或貼上整段 Cookie。\n只儲存在電視本機；需連線同一區域網路，關閉視窗即失效，最長 5 分鐘。",session.url,next.content)
                 }
-            } catch(_: Exception) { main.post { if(dialog===next) status.text="无法开启上传页面，请检查网络后重试。" } }
+            } catch(_: Exception) { main.post { if(dialog===next) status.text="無法開啟上傳頁面，請檢查網路後重試。" } }
         }
     }
     fun libraryTransfer(backup: String,anchor: View?,restore: (BackupData,Boolean)->Unit) {
         val address=lanAddress()
         if(address==null) {
-            info("备份与恢复","请让电视和手机连接同一局域网后重试。",anchor); return
+            info("備份與恢復","請讓電視和手機連線同一區域網路後重試。",anchor); return
         }
-        val next=TvDialog(activity,"手机备份与恢复")
-        next.button("关闭")
-        val status=label("正在生成二维码…"); next.content.addView(status)
+        val next=TvDialog(activity,"手機備份與恢復")
+        next.button("關閉")
+        val status=label("正在產生QR 碼…"); next.content.addView(status)
         open(next,anchor)
         worker.execute {
             try {
                 val session=LibraryTransferServer(address,backup,{ data -> main.post {
                     if(dialog!==next) return@post
                     next.dismiss()
-                    val confirm=TvDialog(activity,"确认恢复本机记录")
-                    confirm.message("备份含 ${data.favorites.size} 部收藏、${data.history.size} 条观看记录、${data.searches.size} 条搜索、${data.later.size} 部稍后观看、${data.hidden.size} 部已隐藏的剧集。\n\n收藏合并，观看位置以较新的记录为准；已有收藏优先保留（最多 500 部），历史保留最近 200 条。")
+                    val confirm=TvDialog(activity,"確認恢復本機紀錄")
+                    confirm.message("備份含 ${data.favorites.size} 部收藏、${data.history.size} 條觀看紀錄、${data.searches.size} 條搜尋、${data.later.size} 部稍後觀看、${data.hidden.size} 部已隱藏的劇集。\n\n收藏合併，觀看位置以較新的紀錄為準；已有收藏優先保留（最多 500 部），歷史保留最近 200 條。")
                     // 开关用全站统一的按钮：选中态是「按进去」的凹槽（不带颜色），
                     // 系统 CheckBox 的勾选色是自带的一套，与「选框不带颜色」的规则冲突。
                     var restoreSettings=false
                     lateinit var settings: ToggleChip
-                    settings=ToggleChip(activity,"同时恢复播放设置和内容分类 · 关",false) {
+                    settings=ToggleChip(activity,"同時恢復播放設定和內容分類 · 關",false) {
                         restoreSettings=!restoreSettings
                         settings.setActive(restoreSettings)
-                        settings.setLabel("同时恢复播放设置和内容分类 · ${if(restoreSettings) "开" else "关"}")
+                        settings.setLabel("同時恢復播放設定和內容分類 · ${if(restoreSettings) "開" else "關"}")
                     }
                     confirm.content.addView(settings,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(TvStyle.GAP_BLOCK) })
                     confirm.button("取消") {}
-                    confirm.button("合并恢复") { restore(data,restoreSettings) }
+                    confirm.button("合併恢復") { restore(data,restoreSettings) }
                     open(confirm,anchor)
-                } },{ main.post { if(dialog===next) { next.content.removeAllViews(); next.content.addView(label("二维码已过期，请关闭后重新打开。")) } } })
+                } },{ main.post { if(dialog===next) { next.content.removeAllViews(); next.content.addView(label("QR 碼已過期，請關閉後重新開啟。")) } } })
                 main.post {
                     if(dialog!==next) { session.close(); return@post }
                     phone=session; next.content.removeAllViews()
-                    scanBody("手机扫码，用浏览器下载备份或选择备份文件恢复。\n仅限同一局域网；关闭即失效，最长 5 分钟。恢复需在电视确认。",session.url,next.content)
+                    scanBody("手機掃描 QR 碼，用瀏覽器下載備份或選擇備份檔案恢復。\n僅限同一區域網路；關閉即失效，最長 5 分鐘。恢復需在電視確認。",session.url,next.content)
                 }
-            } catch(_: Exception) { main.post { if(dialog===next) status.text="无法开启备份传输，请检查网络后重试。" } }
+            } catch(_: Exception) { main.post { if(dialog===next) status.text="無法開啟備份傳輸，請檢查網路後重試。" } }
         }
     }
 }

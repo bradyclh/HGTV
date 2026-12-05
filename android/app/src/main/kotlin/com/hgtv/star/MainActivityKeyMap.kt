@@ -33,8 +33,8 @@ internal fun MainActivity.keyRowLabel(key: PlayerKey)="${key.label}  ·  ${libra
  * 用户改过几项之后想确认自己有没有改回去，看这一行就够了。
  */
 internal fun MainActivity.restoreKeysLabel(): String =
-    if(library.keyMap.isDefault) "恢复默认按键  ·  当前为默认"
-    else "恢复默认按键  ·  已改 ${library.keyMap.customized} 项"
+    if(library.keyMap.isDefault) "恢復預設按鍵  ·  目前為預設"
+    else "恢復預設按鍵  ·  已改 ${library.keyMap.customized} 項"
 
 /**
  * 选一个键要绑哪个动作。
@@ -48,7 +48,7 @@ internal fun MainActivity.restoreKeysLabel(): String =
  */
 internal fun MainActivity.showKeyActionPicker(key: PlayerKey,anchor: View,onChanged: ()->Unit={}) {
     val options=PlayerKeyAction.entries
-    val picker=TvDialog(this,"${key.label}的动作").choices(options.map { it.hint },options.indexOf(library.keyMap.action(key))) { index ->
+    val picker=TvDialog(this,"${key.label}的動作").choices(options.map { it.hint },options.indexOf(library.keyMap.action(key))) { index ->
         library.keyMap=library.keyMap.customize(key,options[index])
         onChanged()
     }

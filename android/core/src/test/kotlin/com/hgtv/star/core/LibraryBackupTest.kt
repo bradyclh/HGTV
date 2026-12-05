@@ -6,7 +6,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LibraryBackupTest {
-    private fun series(id: String)=Series(id,"测试 $id","https://example.com/cover.jpg","", "已完结", "剧情")
+    private fun series(id: String)=Series(id,"測試 $id","https://example.com/cover.jpg","", "已完結", "劇情")
     private fun progress(id: String,time: Long)=BackupProgress(series(id),"100$id",0,time,10000,false,time)
     private fun data()=BackupData(listOf(series("1")),listOf(progress("1",100)),setOf("1"),listOf(RecentSearch("你好")),BackupSettings())
     @Test fun `backup round trips records and settings with cover and text sanitization`() {

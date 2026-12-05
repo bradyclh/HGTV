@@ -148,10 +148,10 @@ internal fun MainActivity.showCatalog(load: Boolean=false,focusNav: Boolean=fals
     val filterSlot=row()
     gapInto(top,filterSlot,lp(-2,-2),TvStyle.GAP_GROUP)
     // 二级界面的动作跟着标题走同一条：标题进了导航栏，动作也放进来，页头下面不再单独占一行。
-    if(collection=="history" && library.history().isNotEmpty()) historyManage=addButton(top,"管理记录") {
+    if(collection=="history" && library.history().isNotEmpty()) historyManage=addButton(top,"管理紀錄") {
         val rows=library.history()
-        tvTools.choose("选择要管理的历史记录",rows.map { it.series.title },historyManage,{ index -> manageHistory(rows[index].series,historyManage) },"清空记录") {
-            tvTools.confirm("清空历史记录","将删除本机所有观看进度，收藏会保留。",historyManage) { library.clearHistory(); syncHistoryClear(); catalogFocus=""; showCatalog() }
+        tvTools.choose("選擇要管理的歷史紀錄",rows.map { it.series.title },historyManage,{ index -> manageHistory(rows[index].series,historyManage) },"清空紀錄") {
+            tvTools.confirm("清空歷史紀錄","將刪除本機所有觀看進度，收藏會保留。",historyManage) { library.clearHistory(); syncHistoryClear(); catalogFocus=""; showCatalog() }
         }
     }
     // 搜索页：搜索框与「搜索 / 历史 / 手机输入」就在导航栏里（用户不用先按一下才够得着），
@@ -162,10 +162,10 @@ internal fun MainActivity.showCatalog(load: Boolean=false,focusNav: Boolean=fals
     // 「刷新」按钮整个去掉了：首页、榜单、分类、搜索都是「进页面 / 滚到顶 / 换榜单 / 换分类」时自己重取，
     // 留着它只是多一个入口（职责已经被这些动作覆盖）。
     listOf(
-        com.hgtv.star.R.drawable.ic_toolbar_search to "搜索",
-        com.hgtv.star.R.drawable.ic_toolbar_category to "分类",
-        com.hgtv.star.R.drawable.ic_toolbar_rank to "榜单",
-        com.hgtv.star.R.drawable.ic_toolbar_settings to "设置",
+        com.hgtv.star.R.drawable.ic_toolbar_search to "搜尋",
+        com.hgtv.star.R.drawable.ic_toolbar_category to "分類",
+        com.hgtv.star.R.drawable.ic_toolbar_rank to "榜單",
+        com.hgtv.star.R.drawable.ic_toolbar_settings to "設定",
         com.hgtv.star.R.drawable.ic_toolbar_profile to "我的"
     ).forEachIndexed { index,entry ->
         val item=IconButton(this,entry.first,entry.second) { switchTab(index+1) }
@@ -355,7 +355,7 @@ internal fun MainActivity.showCatalog(load: Boolean=false,focusNav: Boolean=fals
     } else if(tab==TAB_RANK) {
         // 榜单名已经进了导航栏，这一行只剩来源 / 更新时间；
         // 「刷新榜单」按钮去掉：进页面、切榜单、滚到顶都会重新取，不需要单独一个入口。
-        val subtitle=text(if(load) "正在读取最新榜单…" else ranking?.updatedText?.ifBlank { rankSource() } ?: rankSource(),13f,muted)
+        val subtitle=text(if(load) "正在讀取最新榜單…" else ranking?.updatedText?.ifBlank { rankSource() } ?: rankSource(),13f,muted)
             .apply { setPadding(pageBleed(),0,pageBleed(),dp(8)) }
         rankSubtitle=subtitle
         container.addView(subtitle); registerTopAreaRow(subtitle)
@@ -455,7 +455,7 @@ internal fun MainActivity.showCatalog(load: Boolean=false,focusNav: Boolean=fals
             }
         }, { problem ->
             if(requestTab==TAB_HOME) {
-                if(homeFeed.isNotEmpty()) { showHint("热门暂时取不到，仍在显示上次内容"); return@work }
+                if(homeFeed.isNotEmpty()) { showHint("熱門暫時取不到，仍在顯示上次內容"); return@work }
                 // 一栏都没有：只剩提示行会是一个空页面，这里给出错误说明与「重试」。
                 body.removeAllViews(); error(body,problem) { showCatalog(true) }
                 return@work
@@ -463,15 +463,15 @@ internal fun MainActivity.showCatalog(load: Boolean=false,focusNav: Boolean=fals
             if(appending) {
                 // 追加失败不动已经显示的剧集，页码退回待加载的那一页，底部按钮可以直接重试。
                 page=requestPage-1; moreFocus=LOAD_MORE
-                rankSubtitle?.text="加载更多失败 · 当前显示 ${catalog.size} 部"
+                rankSubtitle?.text="載入更多失敗 · 目前顯示 ${catalog.size} 部"
                 body.removeAllViews(); seriesList(body,false)
                 return@work
             }
             catalog=emptyList(); hasMore=false; ranking=null
-            rankSubtitle?.text=if(tab==TAB_SEARCH) "搜索失败" else "榜单加载失败"
+            rankSubtitle?.text=if(tab==TAB_SEARCH) "搜尋失敗" else "榜單載入失敗"
             if(problem is SearchSessionExpiredException) {
                 page=1; catalogFocus=""
-                showHint("搜索结果已过期，已回到第 1 页刷新")
+                showHint("搜尋結果已過期，已回到第 1 頁重新整理")
                 showCatalog(true)
             } else {
                 body.removeAllViews()
@@ -579,26 +579,26 @@ internal fun MainActivity.seriesList(body: LinearLayout,focusNav: Boolean,focusT
             ensureFocusView { chipControl(chipFocusKey) ?: firstHeadControl() ?: navEntry() }
             return
         }
-        message(list,if(loading) "正在加载推荐…" else when {
+        message(list,if(loading) "正在載入推薦…" else when {
             // 搜索页的「怎么打字」在这里也说一次：这是没有结果时用户唯一能看到的说明。
-            tab==TAB_SEARCH -> if(query.isBlank()) "输入关键词后按「搜索」；遥控器用方向键选字，也可外接键盘" else "没有找到相关剧集，换个关键词试试"
-            tab==TAB_CATEGORY -> "${CategoryCatalog.describe(categoryPath)}暂时没有内容"
-            collection=="favorites" -> "在剧集详情中选择收藏，喜欢的剧就会出现在这里"
-            collection=="history" -> "播放过的剧集会自动保存在这里"
+            tab==TAB_SEARCH -> if(query.isBlank()) "輸入關鍵詞後按「搜尋」；遙控器用方向鍵選字，也可外接鍵盤" else "沒有找到相關劇集，換個關鍵詞試試"
+            tab==TAB_CATEGORY -> "${CategoryCatalog.describe(categoryPath)}暫時沒有內容"
+            collection=="favorites" -> "在劇集詳情中選擇收藏，喜歡的劇就會出現在這裡"
+            collection=="history" -> "播放過的劇集會自動儲存在這裡"
             // 没导入凭据时不能写「账号里还没有…」——那句话读起来像「这个账号是空的」，
             // 而真实原因是**这些功能要凭据才能用**（见 [SignInRequiredException]）。
-            tab==TAB_PROFILE -> if(!repository.signedIn) "导入账号参数后，这里会显示云端的内容" else when(accountTab) {
-                "favorites" -> "账号里还没有收藏的剧集"
-                "history" -> "账号里还没有观看记录"
-                "likes" -> "账号里还没有点赞的剧集"
-                else -> "账号里还没有预约的剧集"
+            tab==TAB_PROFILE -> if(!repository.signedIn) "匯入帳號參數後，這裡會顯示雲端的內容" else when(accountTab) {
+                "favorites" -> "帳號裡還沒有收藏的劇集"
+                "history" -> "帳號裡還沒有觀看紀錄"
+                "likes" -> "帳號裡還沒有按讚的劇集"
+                else -> "帳號裡還沒有預約的劇集"
             }
-            else -> "本页没有更多内容"
+            else -> "本頁沒有更多內容"
         })
         // 一页内容都没有（空页）时没有栅格可追加，这里的入口退回整页重建。
         // 搜索结果不给按钮：往下滚就自动接上，这里只提示还剩多少没显示。
         if(appendCatalog() && hasMore && !autoAppendCatalog()) addButton(list,moreLabel()) { loadMore() }
-        if(autoAppendCatalog() && hasMore) message(list,"向下滚动会自动加载更多")
+        if(autoAppendCatalog() && hasMore) message(list,"向下捲動會自動載入更多")
         // 空页没有卡片可落。**只在焦点真的丢了的时候**才补一个落点（见 [ensureFocus]）：
         // 全站原则是不主动抢焦点，内容变空不是用户动作，不该把焦点从用户正按着的地方搬走。
         focusFirstCardOnLanding=false
@@ -633,9 +633,9 @@ internal fun MainActivity.seriesList(body: LinearLayout,focusNav: Boolean,focusT
     } else if(tab==TAB_SEARCH) {
         // 只有搜索页还留翻页按钮（它的第 2 页起走的是片库目录补页，不是向下追加）。
         // 集合页与「我的」页是一次全量铺出来的长列表，没有页码这个概念。
-        prev=addButton(paging,"上一页") { if(page>1) { page--; catalogFocus=""; showCatalog() } }.apply { isEnabled=page>1; isFocusable=page>1 }
-        gapInto(paging,text("第 $page 页",14f,muted).apply { gravity=Gravity.CENTER },lp(dp(95),dp(TvStyle.BUTTON_NORMAL+2*TvStyle.SOFT_BAND)))
-        next=addButton(paging,"下一页") { if(hasMore) { page++; catalogFocus=""; showCatalog() } }.apply { isEnabled=hasMore; isFocusable=hasMore }
+        prev=addButton(paging,"上一頁") { if(page>1) { page--; catalogFocus=""; showCatalog() } }.apply { isEnabled=page>1; isFocusable=page>1 }
+        gapInto(paging,text("第 $page 頁",14f,muted).apply { gravity=Gravity.CENTER },lp(dp(95),dp(TvStyle.BUTTON_NORMAL+2*TvStyle.SOFT_BAND)))
+        next=addButton(paging,"下一頁") { if(hasMore) { page++; catalogFocus=""; showCatalog() } }.apply { isEnabled=hasMore; isFocusable=hasMore }
         list.addView(paging,lp(-1,dp(TvStyle.BUTTON_NORMAL+2*TvStyle.SOFT_BAND+TvStyle.GAP_TIGHT)))
     }
     wireGridFocus(prev,next)

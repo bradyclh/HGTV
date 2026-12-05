@@ -154,7 +154,7 @@ internal fun MainActivity.showCollection(kind: String) {
 }
 /** 集合页标题（本机记录页专用）。 */
 internal fun MainActivity.collectionName(kind: String)=when(kind) {
-    "favorites" -> "我的收藏"; "history" -> "历史记录"; "later" -> "稍后观看"; else -> "本机记录"
+    "favorites" -> "我的收藏"; "history" -> "歷史紀錄"; "later" -> "稍後觀看"; else -> "本機紀錄"
 }
 /**
  * 顶部导航栏左侧显示的页面名。
@@ -166,12 +166,12 @@ internal fun MainActivity.pageTitle(): String = when {
     // 「我的」页优先：它下面那四个栏目也是 collection，但页面名固定是「我的」。
     tab==TAB_PROFILE -> "我的"
     collection!=null -> collectionName(collection.orEmpty())
-    tab==TAB_RANK -> "热播榜"
-    tab==TAB_CATEGORY -> "分类"
+    tab==TAB_RANK -> "熱播榜"
+    tab==TAB_CATEGORY -> "分類"
     // 搜索页的导航栏里还挤着输入框与三个按钮，标题只留两个字给它们让宽度。
-    tab==TAB_SEARCH -> "搜索"
-    tab==TAB_SETTINGS -> "设置"
-    else -> "红果TV"
+    tab==TAB_SEARCH -> "搜尋"
+    tab==TAB_SETTINGS -> "設定"
+    else -> "紅果TV"
 }
 /**
  * 当前标签对应的顶部图标入口。`nav` 是五个页面入口（搜索 / 分类 / 榜单 / 设置 / 个人信息），

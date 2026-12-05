@@ -7,7 +7,7 @@ class PlaybackComfortTest {
     @Test fun `time limit uses elapsed clock and fires once including paused time`() {
         var now=100L; val timer=SleepTimer { now }
         timer.afterMinutes(15); now+=899999
-        assertFalse(timer.poll()); assertEquals("1 分钟后",timer.label())
+        assertFalse(timer.poll()); assertEquals("1 分鐘後",timer.label())
         now++; assertTrue(timer.poll()); assertFalse(timer.active); assertFalse(timer.poll())
     }
     @Test fun `episode limit only consumes ends and replacing or cancelling disarms it`() {

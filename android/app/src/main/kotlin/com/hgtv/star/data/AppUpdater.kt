@@ -64,7 +64,7 @@ class AppUpdater(private val activity: Activity, private val idle: () -> Boolean
     private var retryAfter = 0L
     /** 本次前台已经提示过的版本，避免同一个版本反复弹窗。 */
     private var promptedCode = 0L
-    private var status = "当前版本 ${BuildConfig.VERSION_NAME}"
+    private var status = "目前版本 ${BuildConfig.VERSION_NAME}"
 
     private var dialog: TvDialog? = null
     private var statusView: TextView? = null
@@ -130,8 +130,8 @@ class AppUpdater(private val activity: Activity, private val idle: () -> Boolean
             permissionRequested = false
             if (canInstallPackages()) install()
             else {
-                status = "安装权限未开启，可在设置里再次安装"
-                openStatus(anchor, "关闭", startDownload = false)
+                status = "安裝權限未開啟，可在設定裡再次安裝"
+                openStatus(anchor, "關閉", startDownload = false)
             }
         }
     }
@@ -163,18 +163,18 @@ class AppUpdater(private val activity: Activity, private val idle: () -> Boolean
     /** 设置 → 「版本与更新」：手动检查 / 下载 / 安装。 */
     fun show(from: View?) {
         if (!active) return
-        openStatus(from, "关闭", startDownload = false)
+        openStatus(from, "關閉", startDownload = false)
     }
 
     /** 进入应用时发现新版：先问「是否更新」，用户点了才下载。 */
     private fun prompt(update: AppUpdate) {
         if (!active || declined()) return
         dialog?.dismiss()
-        val next = TvDialog(activity, "发现新版本")
+        val next = TvDialog(activity, "發現新版本")
             .message("${update.versionName} · ${"%.1f".format(update.size / 1048576.0)} MB")
-            .message(update.notes.ifBlank { "新版已发布。" })
-            .message("更新由系统安装器覆盖安装，收藏与观看记录保留。", 14f, TvStyle.muted)
-        next.button("暂不更新") { decline() }
+            .message(update.notes.ifBlank { "新版已發布。" })
+            .message("更新由系統安裝器覆蓋安裝，收藏與觀看紀錄保留。", 14f, TvStyle.muted)
+        next.button("暫不更新") { decline() }
         next.button("更新") { openStatus(null, "取消", startDownload = true) }
         dialog = next
         next.show(activity.currentFocus) { if (dialog === next) dialog = null }
@@ -184,10 +184,10 @@ class AppUpdater(private val activity: Activity, private val idle: () -> Boolean
     private fun promptInstall(update: AppUpdate) {
         if (!active || declined()) return
         dialog?.dismiss()
-        val next = TvDialog(activity, "已下载新版本")
-            .message("${update.versionName} 已下载并通过校验，现在安装？")
-        next.button("暂不更新") { decline() }
-        next.button("安装") { install() }
+        val next = TvDialog(activity, "已下載新版本")
+            .message("${update.versionName} 已下載並透過驗證，現在安裝？")
+        next.button("暫不更新") { decline() }
+        next.button("安裝") { install() }
         dialog = next
         next.show(activity.currentFocus) { if (dialog === next) dialog = null }
     }
@@ -205,14 +205,14 @@ class AppUpdater(private val activity: Activity, private val idle: () -> Boolean
         }
         body.addView(statusView, LinearLayout.LayoutParams(-1, -2))
         body.addView(
-            activity.tvText("只在应用前台浏览时检查，播放中不打扰。", 13f, TvStyle.muted)
+            activity.tvText("只在應用程式前景瀏覽時檢查，播放中不打擾。", 13f, TvStyle.muted)
                 .apply { setPadding(0, activity.tvDp(TvStyle.GAP_TIGHT), 0, 0) },
             LinearLayout.LayoutParams(-1, -2)
         )
-        val next = TvDialog(activity, "版本与更新 · ${BuildConfig.VERSION_NAME}").apply {
+        val next = TvDialog(activity, "版本與更新 · ${BuildConfig.VERSION_NAME}").apply {
             content.addView(body, LinearLayout.LayoutParams(-1, -2))
             button(negative) { if (busy) interrupt() }
-            actionButton = button("检查更新", keepOpen = true) {
+            actionButton = button("檢查更新", keepOpen = true) {
                 when {
                     ready -> install()
                     available != null -> download()
@@ -233,10 +233,10 @@ class AppUpdater(private val activity: Activity, private val idle: () -> Boolean
 
     private fun renderActions() {
         actionButton?.text = when {
-            busy -> "处理中…"
-            ready -> "安装新版"
-            available != null -> "下载新版"
-            else -> "检查更新"
+            busy -> "處理中…"
+            ready -> "安裝新版"
+            available != null -> "下載新版"
+            else -> "檢查更新"
         }
     }
 
@@ -256,7 +256,7 @@ class AppUpdater(private val activity: Activity, private val idle: () -> Boolean
                         busy = false
                         ready = false
                         retryAfter = System.currentTimeMillis() + failureBackoffMs
-                        updateStatus(if (e is IOException) e.message ?: "更新失败，请重试" else "更新校验失败，请重试")
+                        updateStatus(if (e is IOException) e.message ?: "更新失敗，請重試" else "更新驗證失敗，請重試")
                         renderActions()
                     }
                 }
@@ -268,7 +268,7 @@ class AppUpdater(private val activity: Activity, private val idle: () -> Boolean
     fun check(manual: Boolean) {
         if (busy || !active || !idle()) return
         preferences.edit().putLong("last_attempt", System.currentTimeMillis()).apply()
-        updateStatus("正在检查新版…")
+        updateStatus("正在檢查新版…")
         work({ repository.latest() }) { update ->
             val found = update.takeIf { it.newerThan(BuildConfig.VERSION_CODE.toLong(), Build.VERSION.SDK_INT) }
             available = found
@@ -277,13 +277,13 @@ class AppUpdater(private val activity: Activity, private val idle: () -> Boolean
                 updateStatus(
                     when {
                         update.versionCode > BuildConfig.VERSION_CODE && update.minSdk > Build.VERSION.SDK_INT ->
-                            "新版 ${update.versionName} 需要 Android API ${update.minSdk}，当前电视继续使用本版"
+                            "新版 ${update.versionName} 需要 Android API ${update.minSdk}，目前電視繼續使用本版"
                         else -> "已是最新版本 ${BuildConfig.VERSION_NAME}"
                     }
                 )
                 worker.execute { apk.delete() }
             } else {
-                updateStatus("发现 ${found.versionName} · ${"%.1f".format(found.size / 1048576.0)} MB\n${found.notes}")
+                updateStatus("發現 ${found.versionName} · ${"%.1f".format(found.size / 1048576.0)} MB\n${found.notes}")
                 // 手动：留在弹窗里等用户按「下载新版」；自动：直接问是否更新。
                 if (!manual) {
                     promptedCode = found.versionCode
@@ -296,11 +296,11 @@ class AppUpdater(private val activity: Activity, private val idle: () -> Boolean
     private fun download() {
         val update = available ?: return
         if (busy || !active || !idle()) return
-        updateStatus("正在下载 ${update.versionName}…")
+        updateStatus("正在下載 ${update.versionName}…")
         val ticket = generation + 1
         work({
             repository.download(update, apk) { percent ->
-                main.post { if (generation == ticket && active) updateStatus("正在下载 ${update.versionName} · $percent%") }
+                main.post { if (generation == ticket && active) updateStatus("正在下載 ${update.versionName} · $percent%") }
             }
             validateApk(update)
         }) {
@@ -316,10 +316,10 @@ class AppUpdater(private val activity: Activity, private val idle: () -> Boolean
      */
     @Suppress("DEPRECATION")
     private fun validateApk(update: AppUpdate) {
-        if (!UpdateFiles.verify(apk, update)) throw IOException("安装包校验未通过，请重新下载")
+        if (!UpdateFiles.verify(apk, update)) throw IOException("安裝檔驗證未透過，請重新下載")
         val pm = activity.packageManager
         val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
-        val candidate = pm.getPackageArchiveInfo(apk.path, flags) ?: throw IOException("安装包无法识别")
+        val candidate = pm.getPackageArchiveInfo(apk.path, flags) ?: throw IOException("安裝檔無法識別")
         val installed = pm.getPackageInfo(activity.packageName, flags)
         val version = if (Build.VERSION.SDK_INT >= 28) candidate.longVersionCode else candidate.versionCode.toLong()
         fun signers(info: android.content.pm.PackageInfo) =
@@ -333,7 +333,7 @@ class AppUpdater(private val activity: Activity, private val idle: () -> Boolean
             (Build.VERSION.SDK_INT >= 24 && candidate.applicationInfo?.minSdkVersion != update.minSdk) ||
             signers(installed).isEmpty() ||
             signers(installed) != signers(candidate)
-        ) throw IOException("新版包名、版本或签名不匹配，已阻止安装")
+        ) throw IOException("新版套件名稱、版本或簽章不匹配，已阻止安裝")
     }
 
     /** 26 以前「未知来源」是系统级开关，没有逐应用授权，直接拉起安装界面即可。 */
@@ -356,13 +356,13 @@ class AppUpdater(private val activity: Activity, private val idle: () -> Boolean
                         Intent(Intent.ACTION_VIEW)
                             .setDataAndType(uri, "application/vnd.android.package-archive")
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            .apply { clipData = ClipData.newRawUri("更新安装包", uri) }
+                            .apply { clipData = ClipData.newRawUri("更新安裝檔", uri) }
                     )
                 }
             } catch (_: Exception) {
                 permissionRequested = false
-                updateStatus("电视未提供安装或授权入口，请通过系统文件管理器安装新版")
-                openStatus(anchor, "关闭", startDownload = false)
+                updateStatus("電視未提供安裝或授權入口，請透過系統檔案管理器安裝新版")
+                openStatus(anchor, "關閉", startDownload = false)
             }
         }
     }

@@ -173,7 +173,7 @@ internal class PlaybackMenu(private val activity: Activity) : LinearLayout(activ
         }
 
         private fun describe() {
-            contentDescription = choice.label + if (choice.selected) "，已选中" else ""
+            contentDescription = choice.label + if (choice.selected) "，已選中" else ""
         }
     }
 }

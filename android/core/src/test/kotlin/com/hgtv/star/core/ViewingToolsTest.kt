@@ -11,13 +11,13 @@ class ViewingToolsTest {
     }
     @Test fun `search history is bounded and deduplicated by keyword only`() {
         var rows=emptyList<RecentSearch>()
-        repeat(30) { rows=SearchHistory.remember(rows,"词$it") }
-        assertEquals(20,rows.size); assertEquals("词29",rows.first().query)
-        rows=SearchHistory.remember(rows," 词15 ")
-        assertEquals("词15",rows.first().query); assertEquals(1,rows.count { it.query=="词15" })
+        repeat(30) { rows=SearchHistory.remember(rows,"詞$it") }
+        assertEquals(20,rows.size); assertEquals("詞29",rows.first().query)
+        rows=SearchHistory.remember(rows," 詞15 ")
+        assertEquals("詞15",rows.first().query); assertEquals(1,rows.count { it.query=="詞15" })
         // 顶部那两个「漫剧 / 短剧」开关已经去掉：同一个词不再按类型各记一条。
-        rows=SearchHistory.remember(rows,"词15")
-        assertEquals(1,rows.count { it.query=="词15" })
+        rows=SearchHistory.remember(rows,"詞15")
+        assertEquals(1,rows.count { it.query=="詞15" })
         assertEquals(rows,SearchHistory.decode(SearchHistory.encode(rows)))
         assertEquals(rows,SearchHistory.remember(rows," "))
         assertEquals(rows,SearchHistory.remember(rows,"x".repeat(81)))

@@ -44,11 +44,11 @@ internal object RankPage {
                         ?.optJSONArray("routerDataFnArgs")?.opt(0)
                 } else null
                 val payload = when (raw) { is JSONObject -> raw; is String -> JSONObject(raw); else -> continue }
-                if (!payload.optBoolean("isSuccess")) throw IOException(board.label + "暂不可用")
-                val rows = payload.optJSONArray("rankList") ?: throw IOException(board.label + "格式已变化")
-                val pagination = payload.optJSONObject("pagination") ?: throw IOException(board.label + "分页信息缺失")
+                if (!payload.optBoolean("isSuccess")) throw IOException(board.label + "暫不可用")
+                val rows = payload.optJSONArray("rankList") ?: throw IOException(board.label + "格式已變化")
+                val pagination = payload.optJSONObject("pagination") ?: throw IOException(board.label + "分頁資訊缺失")
                 val totalPages = pagination.optInt("totalPages", 0)
-                if (totalPages < 1 || pagination.optInt("pageNum", page) != page) throw IOException(board.label + "分页信息异常")
+                if (totalPages < 1 || pagination.optInt("pageNum", page) != page) throw IOException(board.label + "分頁資訊異常")
                 val positions = linkedMapOf<String, RankPosition>()
                 val items = rows.objects().map { row ->
                     val count = row.optInt("episodeCount", row.optJSONArray("episodeVids")?.length() ?: 0)
@@ -63,14 +63,14 @@ internal object RankPage {
                     ComicRanking(positions.filterKeys { id -> items.any { it.id == id } }, minOf(totalPages, 100), updatedText))
             }
             return renderedPage(document, html, page, board)
-        } catch (e: IOException) { throw e } catch (e: Exception) { throw IOException(board.label + "格式已变化", e) }
+        } catch (e: IOException) { throw e } catch (e: Exception) { throw IOException(board.label + "格式已變化", e) }
     }
 
     /** 已渲染的 DOM 兜底：榜单卡片与分页都从页面上读，并校验路由与页码。 */
     private fun renderedPage(document: Document, html: String, page: Int, board: RankBoard): CatalogPage {
         val route = ContentRepository.extractRouter(html).optJSONObject("loaderData")
-            ?.optJSONObject("rank_" + board.route + "/page") ?: throw IOException("页面没有" + board.label + "数据")
-        if (route.str("rankKey") != board.storedValue || route.optInt("pageNum") != page) throw IOException(board.label + "分页信息异常")
+            ?.optJSONObject("rank_" + board.route + "/page") ?: throw IOException("頁面沒有" + board.label + "資料")
+        if (route.str("rankKey") != board.storedValue || route.optInt("pageNum") != page) throw IOException(board.label + "分頁資訊異常")
         val positions = linkedMapOf<String, RankPosition>()
         val items = document.select("article[aria-labelledby^=rank-title-]").mapNotNull { article ->
             val heading = article.attr("aria-labelledby")
@@ -85,9 +85,9 @@ internal object RankPage {
                 article.selectFirst("p[class*=metrics-]")?.text().orEmpty(),
                 article.select("p[class*=categories-] > span").take(5).joinToString(" · ") { it.text() })
         }.distinctBy { it.id }
-        if (items.isEmpty()) throw IOException("页面没有" + board.label + "数据")
-        val paging = document.selectFirst("nav[aria-label=榜单分页]") ?: throw IOException(board.label + "分页信息缺失")
-        if (paging.selectFirst("[aria-current=page]")?.text()?.toIntOrNull() != page) throw IOException(board.label + "分页信息异常")
+        if (items.isEmpty()) throw IOException("頁面沒有" + board.label + "資料")
+        val paging = document.selectFirst("nav[aria-label=榜单分页]") ?: throw IOException(board.label + "分頁資訊缺失")
+        if (paging.selectFirst("[aria-current=page]")?.text()?.toIntOrNull() != page) throw IOException(board.label + "分頁資訊異常")
         val lastPage = maxOf(page, paging.select("a[href]").mapNotNull { it.attr("href").substringAfter("?page=", "").substringBefore('&').toIntOrNull() }.maxOrNull() ?: page)
         return CatalogPage(items, page < minOf(lastPage, 100), ComicRanking(positions, minOf(lastPage, 100), route.str("updatedText")))
     }

@@ -47,7 +47,7 @@ internal fun MainActivity.showPlaybackMenu(focusRow: Int=0,focusChoice: Int=-1) 
     // 面板从「弹幕」直接跳到「定时」。判定与设置页同一条规则（[DanmakuMode.showsStyle]）。
     val showsStyle=library.danmakuMode.showsStyle
     menu
-        .addRow("清晰度",PlaybackQuality.options.mapIndexed { index,value ->
+        .addRow("畫質",PlaybackQuality.options.mapIndexed { index,value ->
             PlaybackMenu.Choice("${value}P",value==library.maxQuality) {
                 val changed=library.maxQuality!=value
                 library.maxQuality=value
@@ -62,14 +62,14 @@ internal fun MainActivity.showPlaybackMenu(focusRow: Int=0,focusChoice: Int=-1) 
                 menu.select(MENU_ROW_SPEED,index); updatePlaybackText()
             }
         })
-        .addRow("画面模式",VideoFrameMode.entries.mapIndexed { index,mode ->
+        .addRow("畫面模式",VideoFrameMode.entries.mapIndexed { index,mode ->
             PlaybackMenu.Choice(mode.label,mode==library.frameMode) {
                 library.frameMode=mode; playerView?.resizeMode=frameResizeMode()
                 menu.select(MENU_ROW_FRAME,index); updatePlaybackText()
             }
         })
         // 弹幕显示方式：全屏 / 上方 / 隐藏。选完立刻作用在画面上的弹幕层，并存进本机设置。
-        .addRow("弹幕",DanmakuMode.entries.mapIndexed { index,mode ->
+        .addRow("彈幕",DanmakuMode.entries.mapIndexed { index,mode ->
             PlaybackMenu.Choice(mode.label,mode==library.danmakuMode) {
                 val previous=library.danmakuMode
                 library.danmakuMode=mode
@@ -88,27 +88,27 @@ internal fun MainActivity.showPlaybackMenu(focusRow: Int=0,focusChoice: Int=-1) 
     // 弹幕的三项可调项：移动速度（三档，选中后整批重排轨道）+ 两项连续外观（字号缩放与不透明度）。
     // 速度排在字号前面：它决定同一条轨道能排多密，是「弹幕挤不挤」的第一观感。
     if(showsStyle) menu
-        .addRow("弹幕速度",DanmakuSpeed.entries.mapIndexed { index,option ->
+        .addRow("彈幕速度",DanmakuSpeed.entries.mapIndexed { index,option ->
             PlaybackMenu.Choice(option.label,option==library.danmakuSpeed) {
                 library.danmakuSpeed=option; danmakuView?.speed=option
                 menu.select(MENU_ROW_DANMAKU_SPEED,index); updatePlaybackText()
             }
         })
         // 同屏密度：稀疏只用一半轨道、挤不下就跳过；密集多等一会儿也尽量都显示。
-        .addRow("同屏密度",DanmakuDensity.entries.mapIndexed { index,option ->
+        .addRow("彈幕密度",DanmakuDensity.entries.mapIndexed { index,option ->
             PlaybackMenu.Choice(option.label,option==library.danmakuDensity) {
                 library.danmakuDensity=option; danmakuView?.crowd=option
                 menu.select(MENU_ROW_DANMAKU_DENSITY,index); updatePlaybackText()
             }
         })
-        .addSlider("弹幕大小",DanmakuStyle.SCALE_MIN,DanmakuStyle.SCALE_MAX,DanmakuStyle.SCALE_STEP,library.danmakuScale) { value ->
+        .addSlider("彈幕大小",DanmakuStyle.SCALE_MIN,DanmakuStyle.SCALE_MAX,DanmakuStyle.SCALE_STEP,library.danmakuScale) { value ->
             library.danmakuScale=value; danmakuView?.textScale=value
         }
-        .addSlider("弹幕透明度",DanmakuStyle.ALPHA_MIN,DanmakuStyle.ALPHA_MAX,DanmakuStyle.ALPHA_STEP,library.danmakuAlpha) { value ->
+        .addSlider("彈幕透明度",DanmakuStyle.ALPHA_MIN,DanmakuStyle.ALPHA_MAX,DanmakuStyle.ALPHA_STEP,library.danmakuAlpha) { value ->
             library.danmakuAlpha=value; danmakuView?.textAlpha=value
         }
     menu
-        .addRow("定时",sleepChoices(menu))
+        .addRow("定時",sleepChoices(menu))
         .wire()
     playbackMenu=menu
     panel=true
@@ -148,10 +148,10 @@ internal fun MainActivity.showSpeedPicker(anchor: TextView,inPlayer: Boolean=tru
     val speeds=PlaybackSpeed.options
     val selected=speeds.indexOf(library.playbackSpeed)
     // 与播放器菜单同一套选项按钮：整行左对齐的胶囊，当前值用强调色标出。
-    val picker=TvDialog(this,"全局默认倍速").choices(speeds.map(PlaybackSpeed::label),selected) { index ->
+    val picker=TvDialog(this,"全域預設倍速").choices(speeds.map(PlaybackSpeed::label),selected) { index ->
         library.playbackSpeed=speeds[index]
         if(inPlayer) player?.setPlaybackSpeed(library.playbackSpeed)
-        if(anchor.tag!="playback-settings") anchor.text=(if(inPlayer) "倍速 " else "默认倍速  ·  ")+PlaybackSpeed.label(library.playbackSpeed)
+        if(anchor.tag!="playback-settings") anchor.text=(if(inPlayer) "倍速 " else "預設倍速  ·  ")+PlaybackSpeed.label(library.playbackSpeed)
         if(inPlayer) updatePlaybackText()
     }
     picker.button("取消")
@@ -163,10 +163,10 @@ internal fun MainActivity.showSpeedPicker(anchor: TextView,inPlayer: Boolean=tru
 }
 internal fun MainActivity.showQualityPicker(anchor: TextView,inPlayer: Boolean) {
     val options=PlaybackQuality.options
-    val picker=TvDialog(this,"全局默认清晰度").choices(options.map { "${it}P" },options.indexOf(library.maxQuality)) { index ->
+    val picker=TvDialog(this,"全域預設畫質").choices(options.map { "${it}P" },options.indexOf(library.maxQuality)) { index ->
         val target=options[index]; val changed=library.maxQuality!=target
         library.maxQuality=target
-        if(anchor.tag!="playback-settings") anchor.text=(if(inPlayer) "清晰度 " else "默认清晰度  ·  ")+"${target}P"
+        if(anchor.tag!="playback-settings") anchor.text=(if(inPlayer) "畫質 " else "預設畫質  ·  ")+"${target}P"
         if(inPlayer && changed) playEpisode(episodeIndex,currentPosition(),player?.playWhenReady ?: requestedAutoplay)
     }
     picker.button("取消")

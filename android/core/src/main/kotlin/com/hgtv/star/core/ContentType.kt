@@ -14,9 +14,9 @@ package com.hgtv.star.core
  * 旧版本的备份文件里是 `comic` / `short`，读进来必须仍然认得。
  */
 enum class ContentType(val storedValue: String, val label: String, val searchTab: Int, val catalog: String) {
-    COMIC("comic","漫剧",19,"comic-drama"),
-    SHORT("short","短剧",11,"real-drama"),
-    AI("ai","AI剧",0,"ai-drama");
+    COMIC("comic","漫劇",19,"comic-drama"),
+    SHORT("short","短劇",11,"real-drama"),
+    AI("ai","AI劇",0,"ai-drama");
 
     companion object {
         fun fromStored(value: String?) = entries.firstOrNull { it.storedValue==value } ?: COMIC

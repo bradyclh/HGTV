@@ -30,7 +30,7 @@ class FasterBrowsingTest {
         val late=Resource(); assertFalse(slot.complete(second,"2",late)); assertTrue(late.closed)
     }
     @Test fun cacheIsBoundedAndRejectsCorruptionClockRollbackAndStaleData() {
-        val items=(1..40).map { Series(it.toString(),"剧 $it",description="介绍".repeat(1000)) }
+        val items=(1..40).map { Series(it.toString(),"劇 $it",description="介紹".repeat(1000)) }
         val value=CatalogSnapshot.encode(items,true,1000)
         val page=CatalogSnapshot.decode(value,1100)!!
         assertEquals(30,page.items.size); assertTrue(page.hasMore); assertEquals(1500,page.items.first().description.length)
@@ -41,10 +41,10 @@ class FasterBrowsingTest {
         val base=BackupData(listOf(Series("1","收藏")),emptyList(),emptySet(),emptyList(),BackupSettings())
         val old=JSONObject(LibraryBackup.encode(base)).apply { remove("later"); remove("hidden") }.toString()
         assertTrue(LibraryBackup.decode(old).later.isEmpty())
-        val extra=base.copy(later=listOf(Series("2","稍后看")),hidden=setOf("3"))
+        val extra=base.copy(later=listOf(Series("2","稍後看")),hidden=setOf("3"))
         val imported=LibraryBackup.decode(LibraryBackup.encode(extra))
         assertEquals(extra,imported)
-        val merged=LibraryBackup.merge(base.copy(later=listOf(Series("4","本机"))),imported,false)
+        val merged=LibraryBackup.merge(base.copy(later=listOf(Series("4","本機"))),imported,false)
         assertEquals(listOf("4","2"),merged.later.map { it.id }); assertEquals(setOf("3"),merged.hidden)
         val invalid=JSONObject(LibraryBackup.encode(extra)).put("hidden",org.json.JSONArray(listOf("bad")))
         assertThrows(IllegalArgumentException::class.java) { LibraryBackup.decode(invalid.toString()) }

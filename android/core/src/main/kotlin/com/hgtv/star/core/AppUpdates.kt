@@ -49,9 +49,9 @@ data class AppUpdate(
 
         /** 解析并逐字段校验；任何一项不对就抛 [IOException]，调用方按「更新信息不可用」处理。 */
         fun parse(json: String): AppUpdate {
-            val root = try { JSONObject(json) } catch (_: Exception) { throw IOException("更新信息格式不正确") }
-            if (root.optInt("schema") != 1 || root.optString("packageName") != PACKAGE) throw IOException("更新信息不匹配")
-            val apk = root.optJSONObject("apk") ?: throw IOException("更新信息缺少安装包")
+            val root = try { JSONObject(json) } catch (_: Exception) { throw IOException("更新資訊格式不正確") }
+            if (root.optInt("schema") != 1 || root.optString("packageName") != PACKAGE) throw IOException("更新資訊不匹配")
+            val apk = root.optJSONObject("apk") ?: throw IOException("更新資訊缺少安裝檔")
             val update = AppUpdate(
                 versionCode = root.optLong("versionCode"),
                 versionName = root.optString("versionName"),
@@ -62,13 +62,13 @@ data class AppUpdate(
                 sha256 = apk.optString("sha256").lowercase(),
                 notes = root.optString("notes").take(MAX_NOTES)
             )
-            if (update.versionCode !in 1..Int.MAX_VALUE.toLong()) throw IOException("更新信息里的版本号不可用")
-            if (update.minSdk !in 19..100) throw IOException("更新信息里的最低系统版本不可用")
-            if (!VERSION.matches(update.versionName)) throw IOException("更新信息里的版本名不可用")
-            if (!TAG.matches(update.tag)) throw IOException("更新信息里的版本标签不可用")
-            if (!APK.matches(update.fileName)) throw IOException("更新信息里的安装包名不可用")
-            if (update.size !in 1..MAX_APK_BYTES) throw IOException("更新信息里的安装包大小不可用")
-            if (!SHA256.matches(update.sha256)) throw IOException("更新信息里的校验值不可用")
+            if (update.versionCode !in 1..Int.MAX_VALUE.toLong()) throw IOException("更新資訊裡的版本號不可用")
+            if (update.minSdk !in 19..100) throw IOException("更新資訊裡的最低系統版本不可用")
+            if (!VERSION.matches(update.versionName)) throw IOException("更新資訊裡的版本名不可用")
+            if (!TAG.matches(update.tag)) throw IOException("更新資訊裡的版本標籤不可用")
+            if (!APK.matches(update.fileName)) throw IOException("更新資訊裡的安裝檔名不可用")
+            if (update.size !in 1..MAX_APK_BYTES) throw IOException("更新資訊裡的安裝檔大小不可用")
+            if (!SHA256.matches(update.sha256)) throw IOException("更新資訊裡的驗證值不可用")
             return update
         }
     }
@@ -100,19 +100,19 @@ object UpdateFiles {
                 var total = 0L
                 var last = -1
                 while (true) {
-                    if (Thread.currentThread().isInterrupted) throw IOException("下载已取消")
+                    if (Thread.currentThread().isInterrupted) throw IOException("下載已取消")
                     val n = input.read(buffer)
                     if (n < 0) break
                     total += n
-                    if (total > update.size) throw IOException("安装包长度异常")
+                    if (total > update.size) throw IOException("安裝檔長度異常")
                     output.write(buffer, 0, n)
                     val percent = (total * 100 / update.size).toInt()
                     if (percent != last) { last = percent; progress(percent) }
                 }
                 output.fd.sync()
             }
-            if (!verify(partial, update)) throw IOException("安装包校验未通过，请重新下载")
-            if (!partial.renameTo(destination)) throw IOException("无法保存安装包")
+            if (!verify(partial, update)) throw IOException("安裝檔驗證未透過，請重新下載")
+            if (!partial.renameTo(destination)) throw IOException("無法儲存安裝檔")
         } finally {
             partial.delete()
         }
@@ -134,7 +134,7 @@ class AppUpdateRepository : java.io.Closeable {
                 "github.com", "api.github.com",
                 "release-assets.githubusercontent.com", "objects.githubusercontent.com"
             )
-            if (!allowed) throw IOException("更新下载地址不受支持")
+            if (!allowed) throw IOException("更新下載網址不受支援")
             chain.proceed(chain.request())
         }
         .build()
@@ -150,10 +150,10 @@ class AppUpdateRepository : java.io.Closeable {
         call.timeout().timeout(25, TimeUnit.SECONDS)
         return call.execute().use { response ->
             if (!response.isSuccessful) {
-                throw IOException(if (response.code == 404) "尚无可用的更新版本" else "无法检查更新，请稍后重试")
+                throw IOException(if (response.code == 404) "尚無可用的更新版本" else "無法檢查更新，請稍後重試")
             }
-            val body = response.body ?: throw IOException("更新信息为空")
-            val text = body.byteStream().use { read(it, AppUpdate.MAX_METADATA_BYTES, "更新信息过大") }
+            val body = response.body ?: throw IOException("更新資訊為空")
+            val text = body.byteStream().use { read(it, AppUpdate.MAX_METADATA_BYTES, "更新資訊過大") }
             AppUpdate.parse(text.toString(Charsets.UTF_8))
         }
     }
@@ -161,10 +161,10 @@ class AppUpdateRepository : java.io.Closeable {
     fun download(update: AppUpdate, file: File, progress: (Int) -> Unit) {
         if (UpdateFiles.verify(file, update)) return
         http.newCall(request(update.downloadUrl)).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("安装包下载失败，请稍后重试")
-            val body = response.body ?: throw IOException("安装包为空")
+            if (!response.isSuccessful) throw IOException("安裝檔下載失敗，請稍後重試")
+            val body = response.body ?: throw IOException("安裝檔為空")
             val declared = body.contentLength()
-            if (declared >= 0 && declared != update.size) throw IOException("安装包长度异常")
+            if (declared >= 0 && declared != update.size) throw IOException("安裝檔長度異常")
             body.byteStream().use { UpdateFiles.receive(it, file, update, progress) }
         }
     }

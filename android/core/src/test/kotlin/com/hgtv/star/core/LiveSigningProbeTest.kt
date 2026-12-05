@@ -37,7 +37,7 @@ class LiveSigningProbeTest {
     }
 
     @Test fun liveSignedVideoModelIsAccepted() {
-        assumeTrue("需要 HONGGUO_LIVE=1 才联网实测", System.getenv("HONGGUO_LIVE") == "1")
+        assumeTrue("需要 HONGGUO_LIVE=1 才連網實測", System.getenv("HONGGUO_LIVE") == "1")
         val signer = Signer()
         val body = payload(vid)
         val signed = signer.sign(videoApi, VendorConstants.device, body)
@@ -50,19 +50,19 @@ class LiveSigningProbeTest {
         println("[live] helios=${signed.headers.getValue("x-helios")}")
         println("[live] medusa=${signed.headers.getValue("x-medusa")}")
 
-        assertEquals("只发 branch 0", 0, branch)
+        assertEquals("只發 branch 0", 0, branch)
         val (status, text) = post(signed)
         println("[live] HTTP $status ${text.length}B ${text.take(120)}")
         assertEquals(200, status)
-        assertTrue("响应为空", text.isNotBlank())
+        assertTrue("回應為空", text.isNotBlank())
         val json = JSONObject(text)
-        assertEquals("签名被平台拒绝", 0, json.optInt("Code", json.optInt("code", -1)))
+        assertEquals("簽章被平台拒絕", 0, json.optInt("Code", json.optInt("code", -1)))
         val entry = json.optJSONObject("data")?.optJSONObject(vid) ?: json.optJSONObject("data")?.keys()?.asSequence()?.mapNotNull { json.optJSONObject("data")?.optJSONObject(it) }?.firstOrNull()
         assertTrue("video_model 缺失", entry != null)
     }
 
     @Test fun liveSignedDanmakuIsAccepted() {
-        assumeTrue("需要 HONGGUO_LIVE=1 才联网实测", System.getenv("HONGGUO_LIVE") == "1")
+        assumeTrue("需要 HONGGUO_LIVE=1 才連網實測", System.getenv("HONGGUO_LIVE") == "1")
         val signer = Signer()
         val body = """{"comment_source":601,"server_channel":1000,"group_id":"$vid","group_type":30,"comment_type":20,"sort":1,"business_param":{"book_id":"$seriesId","start_offset_time":0,"playlet_item_duration":90000,"need_danmaku_guide_type":[1,3,4,2]},"count":50,"cursor":"","aid":8662,"compliance_status":0}""".toByteArray()
         val signed = signer.sign("https://api5-normal-sinfonlineb.fqnovel.com/novel/commentapi/comment/list/$vid/v1/", appValues(), body)
@@ -78,8 +78,8 @@ class LiveSigningProbeTest {
         val (status, text) = post(Signer.Request(signed.url, headers, body))
         println("[live] danmaku HTTP $status ${text.length}B ${text.take(160)}")
         assertEquals(200, status)
-        assertTrue("弹幕响应为空", text.isNotBlank())
+        assertTrue("彈幕回應為空", text.isNotBlank())
         val json = JSONObject(text)
-        assertEquals("签名被平台拒绝", 0, json.optInt("code", -1))
+        assertEquals("簽章被平台拒絕", 0, json.optInt("code", -1))
     }
 }

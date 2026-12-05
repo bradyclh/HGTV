@@ -375,7 +375,7 @@ class HomeScreen(
 
         if (cards.isEmpty())
             contents.addView(
-                context.tvText("还没有本机记录，热门剧加载后可选择观看。", 16f, TvStyle.textDim)
+                context.tvText("還沒有本機紀錄，熱門劇載入後可選擇觀看。", 16f, TvStyle.textDim)
                     .apply { setPadding(0, dp(20), 0, dp(20)) },
                 LinearLayout.LayoutParams(-1, -2)
             )

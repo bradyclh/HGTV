@@ -4,11 +4,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LibraryIndexTest {
-    private fun series(id: Int) = Series("$id", "剧 $id", "https://example.com/$id.jpg", "完整本机简介", "全 80 集", "剧情")
+    private fun series(id: Int) = Series("$id", "劇 $id", "https://example.com/$id.jpg", "完整本機簡介", "全 80 集", "劇情")
     private fun progress(id: Int, position: Long = 100, updated: Long = id.toLong()) =
         BackupProgress(series(id), "${id + 1000}", 2, position, 60_000, false, updated)
     private fun data() = BackupData((1..500).map(::series), (1..200).map { progress(it) }, setOf("2"),
-        listOf(RecentSearch("测试")), BackupSettings(720, 1.5f, false, ContentType.SHORT, VideoFrameMode.FIT),
+        listOf(RecentSearch("測試")), BackupSettings(720, 1.5f, false, ContentType.SHORT, VideoFrameMode.FIT),
         listOf(series(3)), setOf("4"))
 
     @Test fun `legacy keys round trip without dropping metadata or settings`() {
@@ -20,7 +20,7 @@ class LibraryIndexTest {
             "favoriteUpdates" to LibraryDisk.updates(mapOf("1" to FavoriteUpdate(83, 80, 10))))
         val state = LibraryDisk.decode(values)
         assertEquals(original.copy(history = original.history.sortedByDescending { it.updatedAt }), state.snapshot())
-        assertEquals("完整本机简介", state.progress("1")!!.series.description)
+        assertEquals("完整本機簡介", state.progress("1")!!.series.description)
         assertEquals(3, state.favoriteUpdate("1")!!.added)
         assertEquals(1, state.updatedFavorites())
     }

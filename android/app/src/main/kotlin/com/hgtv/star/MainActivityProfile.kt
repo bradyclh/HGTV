@@ -42,7 +42,7 @@ internal fun MainActivity.profileHead(row: LinearLayout) {
     // `ViewOutlineProvider`（API 21+），加 `clipToOutline` 就得到正圆。
     val avatar=ImageView(this).apply {
         scaleType=ImageView.ScaleType.CENTER_CROP
-        contentDescription="账号头像"
+        contentDescription="帳號頭像"
         clipToOutline=true
         outlineProvider=object: ViewOutlineProvider() {
             override fun getOutline(view: View,outline: android.graphics.Outline) {
@@ -56,24 +56,24 @@ internal fun MainActivity.profileHead(row: LinearLayout) {
     row.addView(avatar,lp(dp(PROFILE_AVATAR),dp(PROFILE_AVATAR)))
     // 昵称小字（比标题小两档）：它是身份标注，不是这一页的主角。
     val name=profile?.nickname?.takeIf { it.isNotBlank() }
-        ?: if(credentials==null) "未导入账号参数" else "正在读取…"
+        ?: if(credentials==null) "未匯入帳號參數" else "正在讀取…"
     val nameView=text(name,14f,if(credentials==null) muted else TvStyle.textDim).apply { maxLines=1 }
     gapInto(row,nameView,lp(-2,-2),TvStyle.GAP_INLINE)
     // 两个动作按钮：只有导入过参数才给（没登录时它们没有可操作的对象）。
     if(credentials==null) {
         lateinit var importButton: TvButton
-        importButton=addButton(row,"导入账号参数",size=ButtonSize.COMPACT) {
+        importButton=addButton(row,"匯入帳號參數",size=ButtonSize.COMPACT) {
             tvTools.accountImport(importButton,{ text -> importAccount(text,importButton) },{ pickAccountFile() })
         }
         return
     }
     lateinit var reimport: TvButton
-    reimport=addButton(row,"重新导入",size=ButtonSize.COMPACT) {
+    reimport=addButton(row,"重新匯入",size=ButtonSize.COMPACT) {
         tvTools.accountImport(reimport,{ text -> importAccount(text,reimport) },{ pickAccountFile() })
     }
     lateinit var clear: TvButton
     clear=addButton(row,"清除",size=ButtonSize.COMPACT) {
-        tvTools.confirm("清除账号参数","清除后这一页会回到未导入状态，本机收藏与观看记录不受影响。",reimport) {
+        tvTools.confirm("清除帳號參數","清除後這一頁會回到未匯入狀態，本機收藏與觀看紀錄不受影響。",reimport) {
             library.clearAccount()
             applyAccount()
             showCatalog()
@@ -81,7 +81,7 @@ internal fun MainActivity.profileHead(row: LinearLayout) {
     }
     // 「重新加载」：凭据没变、只是想重取一次账号数据时用（平台偶发空响应体，
     // 或者另一台设备上刚改过收藏 / 历史）。放在「清除」后面，与它拉开一档间距。
-    addButton(row,"重新加载",size=ButtonSize.COMPACT,gap=TvStyle.GAP_BLOCK) {
+    addButton(row,"重新載入",size=ButtonSize.COMPACT,gap=TvStyle.GAP_BLOCK) {
         accountData=null; accountError=null
         loadAccount(force=true)
         showCatalog()
@@ -157,10 +157,10 @@ internal fun MainActivity.profilePanel(parent: LinearLayout,title: String): Line
  */
 internal fun MainActivity.accountFailureText(failure: Throwable): String? = when {
     failure is com.hgtv.star.core.SignInRequiredException ->
-        "需要先在「我的」页导入账号参数（sessionid）"
-    failure.message.orEmpty().contains("空响应体") -> null
-    failure is java.net.UnknownHostException -> "网络不可用，账号信息暂时取不到"
-    else -> "账号信息读取失败：${failure.message.orEmpty().take(60)}"
+        "需要先在「我的」頁匯入帳號參數（sessionid）"
+    failure.message.orEmpty().contains("空回應體") -> null
+    failure is java.net.UnknownHostException -> "網路不可用，帳號資訊暫時取不到"
+    else -> "帳號資訊讀取失敗：${failure.message.orEmpty().take(60)}"
 }
 
 /**
@@ -176,24 +176,24 @@ internal fun MainActivity.accountNotice(parent: LinearLayout) {
     if(credentials==null) return
     val problem=accountError
     if(problem!=null) {
-        val card=profilePanel(parent,"读取账号信息失败")
-        card.addView(text(problem.message.orEmpty().replace(Regex("https?://\\S+"),"[地址]").take(200)
-            .ifBlank { "请检查电视的网络后重试。" },15f,TvStyle.textDim))
-        addButton(card,"重试",tone=ButtonTone.PRIMARY) { accountError=null; loadAccount(force=true); showCatalog() }
+        val card=profilePanel(parent,"讀取帳號資訊失敗")
+        card.addView(text(problem.message.orEmpty().replace(Regex("https?://\\S+"),"[網址]").take(200)
+            .ifBlank { "請檢查電視的網路後重試。" },15f,TvStyle.textDim))
+        addButton(card,"重試",tone=ButtonTone.PRIMARY) { accountError=null; loadAccount(force=true); showCatalog() }
         return
     }
     val data=accountData
     if(data==null) {
-        val card=profilePanel(parent,"正在读取账号信息")
-        card.addView(text("正在拉取资料与四个栏目，请稍候。",15f,TvStyle.textDim))
+        val card=profilePanel(parent,"正在讀取帳號資訊")
+        card.addView(text("正在讀取資料與四個區塊，請稍候。",15f,TvStyle.textDim))
         loadAccount()
         return
     }
-    val card=profilePanel(parent,"参数未通过验证")
-    val reason=data.errors["资料"]?.takeIf { it.isNotBlank() } ?: "平台没有返回账号资料"
-    card.addView(text("$reason\n\n参数可能已过期，或 Cookie 不完整。请用页头的「重新导入」换一份新的 cookieStore.xml。",15f,TvStyle.textDim))
+    val card=profilePanel(parent,"參數未透過驗證")
+    val reason=data.errors["資料"]?.takeIf { it.isNotBlank() } ?: "平台沒有回傳帳號資料"
+    card.addView(text("$reason\n\n參數可能已過期，或 Cookie 不完整。請用頁頭的「重新匯入」換一份新的 cookieStore.xml。",15f,TvStyle.textDim))
 }
-internal fun MainActivity.shortDate(value: Long): String = if(value<=0) "时间未知" else java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.getDefault()).format(java.util.Date(value))
+internal fun MainActivity.shortDate(value: Long): String = if(value<=0) "時間未知" else java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.getDefault()).format(java.util.Date(value))
 /**
  * 打开系统文件选择器挑 `cookieStore.xml`。
  *

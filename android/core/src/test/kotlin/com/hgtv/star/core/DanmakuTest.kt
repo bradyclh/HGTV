@@ -10,10 +10,10 @@ class DanmakuTest {
     /** 一段真实的窗口响应（截取字段，结构与平台一致）。 */
     private val window="""
     [
-      {"comment":{"comment_id":"1","common":{"content":{"text":"终于更新啦！"}},"expand":{"offset_time":0},"stat":{"digg_count":22}}},
+      {"comment":{"comment_id":"1","common":{"content":{"text":"終於更新啦！"}},"expand":{"offset_time":0},"stat":{"digg_count":22}}},
       {"comment":{"comment_id":"2","common":{"content":{"text":"  前面高能  "}},"expand":{"offset_time":478},"stat":{"digg_count":75}}},
       {"comment":{"comment_id":"3","common":{"content":{"text":""}},"expand":{"offset_time":604},"stat":{"digg_count":1}}},
-      {"comment":{"comment_id":"4","common":{"content":{"text":"没有时间点"}},"expand":{},"stat":{"digg_count":3}}},
+      {"comment":{"comment_id":"4","common":{"content":{"text":"沒有時間點"}},"expand":{},"stat":{"digg_count":3}}},
       {"comment":{"comment_id":"5","common":{"content":{}},"expand":{"offset_time":736}}},
       {"comment":{"common":{}}}
     ]
@@ -22,7 +22,7 @@ class DanmakuTest {
     @Test fun `parses only complete danmaku and trims the text`() {
         val items=parseDanmakuRows(JSONArray(window))
         assertEquals(listOf(0L,478L),items.map { it.offsetMs })
-        assertEquals(listOf("终于更新啦！","前面高能"),items.map { it.text })
+        assertEquals(listOf("終於更新啦！","前面高能"),items.map { it.text })
         assertEquals(listOf(22,75),items.map { it.diggCount })
     }
 

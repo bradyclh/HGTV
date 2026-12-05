@@ -22,9 +22,9 @@ data class HomeColumn(val key: String, val title: String, val board: RankBoard?)
  */
 object HomeLayout {
     val columns: List<HomeColumn> = listOf(
-        HomeColumn("history","历史记录",null),
+        HomeColumn("history","歷史紀錄",null),
         HomeColumn("favorites","我的收藏",null),
-        HomeColumn("later","稍后观看",null)
+        HomeColumn("later","稍後觀看",null)
     ) + RankBoard.entries.map { HomeColumn("rank-${it.storedValue}",it.homeTitle,it) }
 
     /** 栏目名，按 key 查（界面上不重复写一遍中文，避免两处名字对不上）。 */

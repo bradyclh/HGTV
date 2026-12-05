@@ -70,15 +70,15 @@ class AccountImportServer(address: String, private val onImport: (String)->Unit,
         var size = 0
         while (true) {
             val next = line(input, 4096); size += next.length + 2
-            if (size > 8192) return respond(socket, 431, "请求过大")
+            if (size > 8192) return respond(socket, 431, "請求過大")
             if (next.isEmpty()) break
-            val at = next.indexOf(':'); if (at <= 0) return respond(socket, 400, "请求格式错误")
-            if (headers.put(next.substring(0, at).lowercase(Locale.ROOT), next.substring(at + 1).trim()) != null) return respond(socket, 400, "重复请求头")
+            val at = next.indexOf(':'); if (at <= 0) return respond(socket, 400, "請求格式錯誤")
+            if (headers.put(next.substring(0, at).lowercase(Locale.ROOT), next.substring(at + 1).trim()) != null) return respond(socket, 400, "重複請求標頭")
         }
-        if (stopped.get() || consumed.get() || System.nanoTime() >= deadline) return respond(socket, 410, "二维码已失效，请在电视上重新打开")
-        if (headers["host"] != host || request[1] != "/$token") return respond(socket, 404, "页面不存在")
+        if (stopped.get() || consumed.get() || System.nanoTime() >= deadline) return respond(socket, 410, "QR 碼已失效，請在電視上重新開啟")
+        if (headers["host"] != host || request[1] != "/$token") return respond(socket, 404, "頁面不存在")
         if (request[0] == "GET") return respond(socket, 200, page())
-        if (request[0] != "POST") return respond(socket, 405, "不支持的操作")
+        if (request[0] != "POST") return respond(socket, 405, "不支援的操作")
         // 表单来源：手机浏览器打开的就是本机这个一次性页面，提交时 `Origin` 本来是
         // `http://<电视 IP>:<端口>`。但**扫码 App 的内置浏览器**（微信 / QQ / 支付宝那一套 X5 内核）
         // 会把页面套进自己的容器里再显示，提交时 `Origin` 变成字符串 `null`（不透明来源）、
@@ -91,19 +91,19 @@ class AccountImportServer(address: String, private val onImport: (String)->Unit,
         val origin = headers["origin"]
         if (origin != null && origin != "null" && origin != "http://$host" &&
             (origin.startsWith("http://") || origin.startsWith("https://"))) {
-            return respond(socket, 403, "来源不匹配")
+            return respond(socket, 403, "來源不匹配")
         }
-        if (headers.containsKey("transfer-encoding")) return respond(socket, 400, "请求格式错误")
+        if (headers.containsKey("transfer-encoding")) return respond(socket, 400, "請求格式錯誤")
         val type = headers["content-type"]?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT)
         if (type != "multipart/form-data" && type != "application/x-www-form-urlencoded") {
-            return respond(socket, 400, "请上传 cookieStore.xml，或粘贴整段 Cookie")
+            return respond(socket, 400, "請上傳 cookieStore.xml，或貼上整段 Cookie")
         }
         val length = headers["content-length"]?.toIntOrNull()?.takeIf { it in 1..MAX_BYTES }
-            ?: return respond(socket, 413, "内容不能超过 ${MAX_BYTES / 1024} KB")
+            ?: return respond(socket, 413, "內容不能超過 ${MAX_BYTES / 1024} KB")
         val body = ByteArray(length); var offset = 0
         val uploadDeadline = minOf(deadline, System.nanoTime() + 10_000_000_000)
         while (offset < length) {
-            if (stopped.get() || System.nanoTime() >= uploadDeadline) return respond(socket, 408, "上传超时，请重试")
+            if (stopped.get() || System.nanoTime() >= uploadDeadline) return respond(socket, 408, "上傳逾時，請重試")
             val count = input.read(body, offset, minOf(8192, length - offset)); if (count < 0) return; offset += count
         }
         val text = if (type == "multipart/form-data") {
@@ -111,9 +111,9 @@ class AccountImportServer(address: String, private val onImport: (String)->Unit,
         } else {
             form(body)
         }
-        if (text.isNullOrBlank()) return respond(socket, 400, "没读到内容，请重新选择文件或粘贴 Cookie")
-        if (stopped.get() || System.nanoTime() >= deadline || !consumed.compareAndSet(false, true)) return respond(socket, 410, "二维码已失效")
-        try { respond(socket, 200, "<h1>已导入到电视</h1><p>请回到电视继续。</p>") }
+        if (text.isNullOrBlank()) return respond(socket, 400, "沒讀到內容，請重新選擇檔案或貼上 Cookie")
+        if (stopped.get() || System.nanoTime() >= deadline || !consumed.compareAndSet(false, true)) return respond(socket, 410, "QR 碼已失效")
+        try { respond(socket, 200, "<h1>已匯入到電視</h1><p>請回到電視繼續。</p>") }
         finally { close(); onImport(text) }
     }
 
@@ -141,32 +141,32 @@ class AccountImportServer(address: String, private val onImport: (String)->Unit,
             ?.let { runCatching { java.net.URLDecoder.decode(it[1], "UTF-8") }.getOrNull() }
 
     private fun page() = """<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>红果TV · 导入账号参数</title><style>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>紅果TV · 匯入帳號參數</title><style>
 body{font:17px/1.6 sans-serif;background:#10131b;color:#f4f5f8;max-width:540px;margin:28px auto;padding:20px}
 h1{font-size:20px}input,button,textarea{box-sizing:border-box;width:100%;font:inherit;padding:14px;margin:8px 0;border-radius:10px}
 button{background:#ff634c;color:#fff;border:0;font-weight:600}textarea{min-height:110px}
 p{color:#a8adba;font-size:14px}code{color:#ffd8a8}
 </style></head><body>
-<h1>导入账号参数</h1>
-<p>在手机上打开红果 App 的沙盒目录，取出 <code>shared_prefs/cookieStore.xml</code> 上传；
-或者从 App 里复制整段 Cookie 粘到下面。</p>
-<p>可选但推荐：再传一份 <code>device_profile.json</code>（<code>tools/login-lab/dump_device.py</code> 的产物）。
-它带的是机型 / 系统版本 / <code>cdid</code> 这些**只能从设备读**的参数，追剧同步会用到。</p>
+<h1>匯入帳號參數</h1>
+<p>在手機上開啟紅果 App 的沙盒目錄，取出 <code>shared_prefs/cookieStore.xml</code> 上傳；
+或者從 App 裡複製整段 Cookie 貼到下面。</p>
+<p>可選但推薦：再傳一份 <code>device_profile.json</code>（<code>tools/login-lab/dump_device.py</code> 的產物）。
+它帶的是機型 / 系統版本 / <code>cdid</code> 這些**只能從裝置讀**的參數，追劇同步會用到。</p>
 <form method="post" enctype="multipart/form-data" action="/$token">
   <input type="file" name="cookieStore" accept=".xml,text/xml,application/xml,application/json">
-  <button>上传 cookieStore.xml（或 device_profile.json）</button>
+  <button>上傳 cookieStore.xml（或 device_profile.json）</button>
 </form>
 <form method="post" action="/$token">
   <textarea name="payload" placeholder="sessionid=…; uid_tt=…"></textarea>
   <button>提交 Cookie</button>
 </form>
-<p id="status">只在本机保存；页面仅在电视窗口打开期间有效，最长 5 分钟。</p>
-<script nonce="$token">document.querySelectorAll('form').forEach(function(f){f.onsubmit=function(){document.getElementById('status').textContent='正在导入…'}})</script>
+<p id="status">只在本機儲存；頁面僅在電視視窗開啟期間有效，最長 5 分鐘。</p>
+<script nonce="$token">document.querySelectorAll('form').forEach(function(f){f.onsubmit=function(){document.getElementById('status').textContent='正在匯入…'}})</script>
 </body></html>"""
 
     private fun respond(socket: Socket, code: Int, message: String) {
         val body = if (message.startsWith("<h1>") && !message.contains("<html")) {
-            """<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>红果TV · 导入账号参数</title><style>body{font:18px sans-serif;background:#10131b;color:#f4f5f8;max-width:500px;margin:40px auto;padding:20px;line-height:1.6}</style></head><body>$message</body></html>"""
+            """<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>紅果TV · 匯入帳號參數</title><style>body{font:18px sans-serif;background:#10131b;color:#f4f5f8;max-width:500px;margin:40px auto;padding:20px;line-height:1.6}</style></head><body>$message</body></html>"""
         } else message
         val bytes = body.toByteArray(Charsets.UTF_8)
         val header = "HTTP/1.1 $code Response\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-$token'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'\r\n\r\n"

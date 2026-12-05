@@ -664,7 +664,7 @@ class MainActivity: Activity() {
     internal var playbackMenuShell: View?=null
     /** 本次观看选中的定时项目下标（0=关闭），只用来决定菜单里的选中态。 */
     internal var sleepChoice=0
-    internal val sleepLabels=listOf("关闭","15 分钟","30 分钟","60 分钟","90 分钟","本集播完","再 3 集","再 5 集")
+    internal val sleepLabels=listOf("關閉","15 分鐘","30 分鐘","60 分鐘","90 分鐘","本集播完","再 3 集","再 5 集")
     internal var speedDialog: TvDialog?=null
     internal var pendingSeek: Long?=null
     internal var playError=false
@@ -728,7 +728,7 @@ class MainActivity: Activity() {
             foreground && screen!="player" && !tvTools.showing
         }
         mediaSession=TvMediaSession(this,{ if(foreground && screen=="player") requestPlayback(true) },{ if(foreground && screen=="player") requestPlayback(false) },{ position -> if(foreground && screen=="player") seekTo(position) },{ direction -> skipEpisode(direction) },{ if(foreground && screen=="player") returnToDetail() })
-        message(base(),"正在读取本机记录…")
+        message(base(),"正在讀取本機紀錄…")
         loadLibrary()
     }
 

@@ -35,7 +35,7 @@ internal fun MainActivity.pickAccountFile() {
         putExtra(android.content.Intent.EXTRA_MIME_TYPES,arrayOf("text/xml","application/xml","text/plain","*/*"))
     }
     runCatching { startActivityForResult(intent,REQUEST_ACCOUNT_FILE) }
-        .onFailure { tvTools.info("本机文件","这台设备上没有可用的文件选择器。可以改用「手机扫码」上传。",null) }
+        .onFailure { tvTools.info("本機檔案","這台裝置上沒有可用的檔案選擇器。可以改用「手機掃描 QR 碼」上傳。",null) }
 }
 /**
  * 读回选中的文件内容并导入（在 onResume 收尾之后调用，见 [pickAccountFile] 的说明）。
@@ -51,10 +51,10 @@ internal fun MainActivity.consumePendingAccountFile() {
         main.post {
             if(isDestroyed) return@post
             text.onSuccess { value ->
-                if(value.isNullOrBlank()) tvTools.info("导入失败","文件是空的，或读不到内容。",null)
+                if(value.isNullOrBlank()) tvTools.info("匯入失敗","檔案是空的，或讀不到內容。",null)
                 else importAccount(value,null)
             }.onFailure { failure ->
-                tvTools.info("导入失败","读取文件失败：${failure.message.orEmpty().take(120)}",null)
+                tvTools.info("匯入失敗","讀取檔案失敗：${failure.message.orEmpty().take(120)}",null)
             }
         }
     }
@@ -69,7 +69,7 @@ internal fun MainActivity.consumePendingAccountFile() {
  * [invalidatePage] 丢掉，导入这条路上恰好每次都会经过一次页面重建。
  */
 internal fun MainActivity.importAccount(text: String,anchor: View?) {
-    showHint("正在验证账号参数…")
+    showHint("正在驗證帳號參數…")
     io.submit {
         val result=runCatching { parseCredentials(text) }
         main.post {
@@ -77,11 +77,11 @@ internal fun MainActivity.importAccount(text: String,anchor: View?) {
             result.onSuccess { credentials ->
                 library.saveAccount(credentials)
                 applyAccount()
-                showHint("账号参数已导入")
+                showHint("帳號參數已匯入")
                 showCatalog()
                 loadAccount(force=true)
             }.onFailure { failure ->
-                tvTools.info("导入失败",failure.message.orEmpty().take(200),anchor)
+                tvTools.info("匯入失敗",failure.message.orEmpty().take(200),anchor)
             }
         }
     }
@@ -97,10 +97,10 @@ internal fun MainActivity.parseCredentials(text: String): AccountCredentials {
     // 只把设备档案存下来，签名（x-medusa）要用。
     if(trimmed.startsWith("{") && trimmed.contains("device_id")) {
         val device=AccountCredentialsParser.parseDeviceProfile(trimmed)
-        require(device["device_id"].orEmpty().isNotBlank()) { "这份档案里没有 device_id，确认传的是 device_profile.json" }
+        require(device["device_id"].orEmpty().isNotBlank()) { "這份檔案裡沒有 device_id，確認傳的是 device_profile.json" }
         library.saveAccountDevice(device)
         val current=library.account()
-        require(current.configured) { "设备档案已保存。但还没有账号参数，请再传一份 cookieStore.xml。" }
+        require(current.configured) { "裝置檔案已儲存。但還沒有帳號參數，請再傳一份 cookieStore.xml。" }
         repository.credentials=current
         return current
     }
@@ -113,20 +113,20 @@ internal fun MainActivity.parseCredentials(text: String): AccountCredentials {
         // 统一由 [AccountCredentialsParser.sessionIdOf] 归一。
         val id=AccountCredentialsParser.sessionIdOf(trimmed)
         require(AccountCredentialsParser.looksLikeSessionId(id)) {
-            if(id.isEmpty()) "没有解析到 sessionid" else "这不是一个 sessionid（要 32 位十六进制）"
+            if(id.isEmpty()) "沒有解析到 sessionid" else "這不是一個 sessionid（要 32 位十六進位）"
         }
         AccountCredentialsParser.parseHeader("sessionid=$id")
     }
-    require(credentials.configured) { "没有解析到 sessionid，请确认上传的是红果 App 的 cookieStore.xml" }
+    require(credentials.configured) { "沒有解析到 sessionid，請確認上傳的是紅果 App 的 cookieStore.xml" }
     repository.credentials=credentials
     val profile=repository.accountProfile()
-    require(profile!=null) { "平台没有返回账号资料，参数可能已过期（cookieStore.xml 要取最新的那一份）" }
+    require(profile!=null) { "平台沒有回傳帳號資料，參數可能已過期（cookieStore.xml 要取最新的那一份）" }
     // 平台对无效 / 过期的 sessionid **不报错**，只把请求降级成匿名设备并返回一个临时账号。
     // 不挡住的话，一份坏凭据会「导入成功」，而界面上只是一条记录都没有——
     // 这正是「导入后没有任何记录」最常见的原因。
     require(!profile.anonymous) {
-        "这份 sessionid 无效或已过期：平台把它当成了匿名设备（返回的账号是「${profile.nickname}」）。\n" +
-        "请重新从红果 App 取一份最新的 cookieStore.xml。"
+        "這份 sessionid 無效或已過期：平台把它當成了匿名裝置（回傳的帳號是「${profile.nickname}」）。\n" +
+        "請重新從紅果 App 取一份最新的 cookieStore.xml。"
     }
     return credentials
 }

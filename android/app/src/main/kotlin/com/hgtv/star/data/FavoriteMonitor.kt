@@ -21,7 +21,7 @@ class FavoriteMonitor(private val library: Library, source: ContentRepository, p
         .build()
     private val repository = ContentRepository(http)
     var running = false; private set
-    var status = "进入收藏可手动检查更新"; private set
+    var status = "進入收藏可手動檢查更新"; private set
     var lastChangedId: String? = null; private set
 
     fun check(force: Boolean = false) {
@@ -31,7 +31,7 @@ class FavoriteMonitor(private val library: Library, source: ContentRepository, p
         val items = favorites.filter { force || library.favoriteUpdate(it.id)?.let { now - it.checkedAt !in 0 until 3_600_000L } != false }
         lastChangedId = null
         if (items.isEmpty()) {
-            status = if (favorites.isEmpty()) "收藏后可检查新集" else "最近一小时已检查，可手动刷新"
+            status = if (favorites.isEmpty()) "收藏後可檢查新集" else "最近一小時已檢查，可手動重新整理"
             changed(); return
         }
         val ticket = ++epoch
@@ -43,12 +43,12 @@ class FavoriteMonitor(private val library: Library, source: ContentRepository, p
             if (ticket != epoch) return
             if (completed == items.size || consecutiveFailures >= 3) {
                 running = false
-                status = "已检查 $completed/${items.size} 部" + (if (failures > 0) " · $failures 部失败，稍后可重试" else " · 检查完成")
+                status = "已檢查 $completed/${items.size} 部" + (if (failures > 0) " · $failures 部失敗，稍後可重試" else " · 檢查完成")
                 changed(); return
             }
             val item = items[completed]
             val started = System.currentTimeMillis()
-            status = "检查更新 ${completed + 1}/${items.size}…"
+            status = "檢查更新 ${completed + 1}/${items.size}…"
             changed()
             lastChangedId = null
             job = worker.submit {
@@ -71,7 +71,7 @@ class FavoriteMonitor(private val library: Library, source: ContentRepository, p
     }
     fun stop() {
         epoch++
-        if (running) status = "更新检查已暂停，返回目录后继续"
+        if (running) status = "更新檢查已暫停，返回目錄後繼續"
         running = false
         scope?.cancel(); scope = null
         job?.cancel(true); job = null

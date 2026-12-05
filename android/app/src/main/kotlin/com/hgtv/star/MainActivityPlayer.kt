@@ -193,11 +193,11 @@ internal fun MainActivity.playEpisode(index: Int,position: Long=0,autoplay: Bool
             return item
         }
         // 点击任一状态项直接打开竖向菜单的对应项目。
-        qualityOption=option("清晰度 ${library.maxQuality}P") { showPlaybackMenu(MENU_ROW_QUALITY) }
+        qualityOption=option("畫質 ${library.maxQuality}P") { showPlaybackMenu(MENU_ROW_QUALITY) }
         speedOption=option("倍速 ${PlaybackSpeed.label(library.playbackSpeed)}") { showPlaybackMenu(MENU_ROW_SPEED) }
-        frameOption=option("画面 ${library.frameMode.label}") { showPlaybackMenu(MENU_ROW_FRAME) }
-        danmakuOption=option("弹幕 ${library.danmakuMode.label}") { showPlaybackMenu(MENU_ROW_DANMAKU) }
-        sleepOption=option("定时 ${sleepTimer.label()}") { showPlaybackMenu(sleepRow(library.danmakuMode.showsStyle)) }
+        frameOption=option("畫面 ${library.frameMode.label}") { showPlaybackMenu(MENU_ROW_FRAME) }
+        danmakuOption=option("彈幕 ${library.danmakuMode.label}") { showPlaybackMenu(MENU_ROW_DANMAKU) }
+        sleepOption=option("定時 ${sleepTimer.label()}") { showPlaybackMenu(sleepRow(library.danmakuMode.showsStyle)) }
         hud.addView(options,lp(-1,-2))
         // 底部居中的下拉箭头（爆米花 scroll_indicator）：点击直接打开选集。
         hud.addView(
@@ -243,7 +243,7 @@ internal fun MainActivity.playEpisode(index: Int,position: Long=0,autoplay: Bool
     }
     playbackTitle.text="${data.series.title}  ·  第 ${episodeIndex+1} 集"
     loadDanmaku(data.episodes[episodeIndex],data.series.id)
-    playbackText.text="正在获取播放地址…"; progressBar.progress=0f; progressBar.visibility=View.VISIBLE; hidePlaybackOverlay()
+    playbackText.text="正在取得播放網址…"; progressBar.progress=0f; progressBar.visibility=View.VISIBLE; hidePlaybackOverlay()
     controls.removeAllViews(); controls.visibility=View.GONE; errorCard?.visibility=View.GONE
     syncMediaSession()
     val requestedId=data.episodes[episodeIndex]; val maxQuality=library.maxQuality; val ticket=generation
@@ -270,7 +270,7 @@ internal fun MainActivity.playEpisode(index: Int,position: Long=0,autoplay: Bool
                 if(!active()) return
                 if(state==Player.STATE_READY) {
                     if(!p.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)) {
-                        playerFailure(PlaybackException("资源没有可解码的视频轨道",null,PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED))
+                        playerFailure(PlaybackException("資源沒有可解碼的影片軌道",null,PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED))
                         return
                     }
                     playbackReady=true
@@ -284,7 +284,7 @@ internal fun MainActivity.playEpisode(index: Int,position: Long=0,autoplay: Bool
                     saveProgress(true)
                     if(sleepTimer.episodeEnded()) stopForSleep()
                     else if(foreground && requestedAutoplay && !pausedForLifecycle && library.autoNext && episodeIndex<data.episodes.lastIndex) playEpisode(episodeIndex+1)
-                    else { requestedAutoplay=false; p.pause(); playbackText.text="本集已结束"; showHud() }
+                    else { requestedAutoplay=false; p.pause(); playbackText.text="本集已結束"; showHud() }
                 }
             }
             override fun onRenderedFirstFrame() {

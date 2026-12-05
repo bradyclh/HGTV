@@ -10,9 +10,9 @@ class RankBoardTest {
      * 历史记录 / 我的收藏 / 稍后观看 / 热播漫剧 / 热播短剧 / 热播真人 / 热播AI。
      */
     @Test fun `home columns follow the requested order and wording`() {
-        assertEquals(listOf("历史记录","我的收藏","稍后观看","热播漫剧","热播短剧","热播真人","热播AI"),
+        assertEquals(listOf("歷史紀錄","我的收藏","稍後觀看","熱播漫劇","熱播短劇","熱播真人","熱播AI"),
             HomeLayout.columns.map { it.title })
-        assertEquals(listOf("热播漫剧","热播短剧","热播真人","热播AI"),RankBoard.entries.map { it.homeTitle })
+        assertEquals(listOf("熱播漫劇","熱播短劇","熱播真人","熱播AI"),RankBoard.entries.map { it.homeTitle })
     }
 
     /** 前三个栏目是本机记录（没有榜单），后四个各对应一个榜单，顺序与 [RankBoard] 一致。 */
@@ -39,7 +39,7 @@ class RankBoardTest {
      * 页面主标题固定「热播榜」，不跟着按钮变（见界面代码）。
      */
     @Test fun `rank switcher uses the four short labels`() {
-        assertEquals(listOf("漫剧","短剧","真人","AI剧"),RankBoard.entries.map { it.label })
+        assertEquals(listOf("漫劇","短劇","真人","AI劇"),RankBoard.entries.map { it.label })
         assertEquals(listOf("hot-comic-drama","hot-drama","hot-real-drama","hot-ai-drama"),RankBoard.entries.map { it.route })
     }
 
@@ -61,6 +61,6 @@ class RankBoardTest {
     /** 来源行必须点名是哪一个榜，四个榜不能写成同一句。 */
     @Test fun `each board names its own source`() {
         assertEquals(RankBoard.entries.size,RankBoard.entries.map { it.source }.distinct().size)
-        RankBoard.entries.forEach { assertTrue(it.source.startsWith("来源：红果")) }
+        RankBoard.entries.forEach { assertTrue(it.source.startsWith("來源：紅果")) }
     }
 }

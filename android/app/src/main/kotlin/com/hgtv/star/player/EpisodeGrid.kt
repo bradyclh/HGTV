@@ -82,14 +82,14 @@ internal class EpisodeGrid(
 
         // 标题行与集数行跟着单元格一起右移 FOCUS_BLEED：单元格在内层滚动容器里多留了这么多余量。
         val head = context.tvRow().apply { setPadding(dp(TvStyle.FOCUS_BLEED), 0, dp(TvStyle.FOCUS_BLEED), 0) }
-        head.addView(context.tvText("选集", 20f, titleColor, bold = true))
+        head.addView(context.tvText("選集", 20f, titleColor, bold = true))
         head.addView(
             context.tvText("正在看第 ${current + 1} 集 · 共 $count 集", 14f, dimColor),
             LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(14) }
         )
         head.addView(View(context), LinearLayout.LayoutParams(0, 1).apply { weight = 1f })
         head.addView(
-            context.tvText("左 / 右 / 上 / 下 到边缘翻页", 14f, dimColor)
+            context.tvText("左 / 右 / 上 / 下 到邊緣翻頁", 14f, dimColor)
         )
         addView(head)
 
@@ -172,8 +172,8 @@ internal class EpisodeGrid(
                 val watched = index < watchedBefore && index != current
                 val cell = EpisodeCell(context, "${index + 1}", index == current, watched) { select(index) }
                 cell.contentDescription = "第 ${index + 1} 集" + when {
-                    index == current -> "，当前播放"
-                    watched -> "，已看过"
+                    index == current -> "，目前播放"
+                    watched -> "，已看過"
                     else -> ""
                 }
                 line.addView(

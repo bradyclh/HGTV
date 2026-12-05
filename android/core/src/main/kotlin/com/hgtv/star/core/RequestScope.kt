@@ -19,7 +19,7 @@ class RequestScope {
     @Synchronized private fun attach(call: Call) {
         if (cancelled || Thread.currentThread().isInterrupted) {
             call.cancel()
-            throw IOException("请求已取消")
+            throw IOException("請求已取消")
         }
         calls += call
     }
@@ -30,7 +30,7 @@ class RequestScope {
         val previous = current.get()
         current.set(this)
         try {
-            synchronized(this) { if (cancelled) throw IOException("请求已取消") }
+            synchronized(this) { if (cancelled) throw IOException("請求已取消") }
             return action()
         } finally {
             if (previous == null) current.remove() else current.set(previous)

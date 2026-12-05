@@ -42,7 +42,7 @@ internal fun MainActivity.openDetail(series: Series,resume: Boolean=false,autopl
     synopsisExpanded=false; relatedOpen=false
     relatedWorks=null; relatedLoading=false; relatedFailed=false; relatedFor=""
     relatedToken.incrementAndGet(); relatedJob?.cancel(true); relatedJob=null
-    val body=base(series.title); message(body,"正在加载剧集…")
+    val body=base(series.title); message(body,"正在載入劇集…")
     work({ repository.detail(series.id) }, { result ->
         detail=result; library.observeFavorite(series.id,result.episodes.size,System.currentTimeMillis(),acknowledge=true)
         // 内容已经在屏幕上（下面这一句就渲染），相关剧集丢后台去查：用户点开时多半已经就绪。
@@ -157,7 +157,7 @@ internal fun MainActivity.showDetail(focusEpisode: Boolean, focusTarget: View?=n
         maxLines=1; ellipsize=TextUtils.TruncateAt.END
     })
     info.addView(meta)
-    val description=data.series.description.ifBlank { "选择剧集开始观看" }
+    val description=data.series.description.ifBlank { "選擇劇集開始觀看" }
     val synopsis=text(description,16f,TvStyle.textDim).apply { maxLines=if(synopsisExpanded) 20 else 2; ellipsize=TextUtils.TruncateAt.END }
     info.addView(synopsis)
     // 按钮行四边各留 FOCUS_BLEED，放大后的焦点底色才不会在这一行里被切平；
@@ -200,16 +200,16 @@ internal fun MainActivity.showDetail(focusEpisode: Boolean, focusTarget: View?=n
         favorite.text=if(saved) "已收藏" else "收藏"
     }
     lateinit var synopsisButton: TvButton
-    synopsisButton=addButton(actions,if(synopsisExpanded) "收起简介" else "完整简介",size=ButtonSize.HERO,weight=1f,pad=actionPad) {
+    synopsisButton=addButton(actions,if(synopsisExpanded) "收起簡介" else "完整簡介",size=ButtonSize.HERO,weight=1f,pad=actionPad) {
         synopsisExpanded=!synopsisExpanded
         synopsis.maxLines=if(synopsisExpanded) 20 else 2
-        synopsisButton.text=if(synopsisExpanded) "收起简介" else "完整简介"
+        synopsisButton.text=if(synopsisExpanded) "收起簡介" else "完整簡介"
         synopsisButton.post { synopsisButton.requestRectangleOnScreen(android.graphics.Rect(0,0,synopsisButton.width,synopsisButton.height),false) }
     }
     // 「相关剧集」排在「完整简介」之后：点开时海报缩到与「开始观看」底边平齐，
     // 下方的选集整块换成横向的相关作品；再点一次收起，回到原样。
     lateinit var relatedButton: TvButton
-    relatedButton=addButton(actions,if(relatedOpen) "收起相关" else "相关剧集",size=ButtonSize.HERO,weight=1f,pad=actionPad) {
+    relatedButton=addButton(actions,if(relatedOpen) "收起相關" else "相關劇集",size=ButtonSize.HERO,weight=1f,pad=actionPad) {
         relatedOpen=!relatedOpen
         showDetail(false,relatedButton)
         if(relatedOpen) ensureRelated(data.series.id)
@@ -227,19 +227,19 @@ internal fun MainActivity.showDetail(focusEpisode: Boolean, focusTarget: View?=n
     if(relatedOpen) {
         val works=relatedWorks
         if(relatedLoading || (works==null && !relatedFailed)) {
-            content.addView(text("正在查找同系列…",16f,TvStyle.textDim).apply {
+            content.addView(text("正在尋找同系列…",16f,TvStyle.textDim).apply {
                 setPadding(pageInset(),dp(28),pageInset(),dp(18))
             },lp(-1,-2))
         } else if(relatedFailed) {
             // 失败给一个可重试的入口，而不是静默空列表。
             val retry=row().apply { setPadding(pageInset(),dp(24),pageInset(),dp(18)) }
-            val label=text("相关剧集加载失败",16f,TvStyle.textDim).apply { setPadding(0,0,dp(TvStyle.GAP_BLOCK),0) }
+            val label=text("相關劇集載入失敗",16f,TvStyle.textDim).apply { setPadding(0,0,dp(TvStyle.GAP_BLOCK),0) }
             retry.addView(label,lp(-2,-2))
-            addButton(retry,"重试") { prefetchRelated(data.series.id) }
+            addButton(retry,"重試") { prefetchRelated(data.series.id) }
             content.addView(retry,lp(-1,-2))
         } else if(works==null || works.items.isEmpty()) {
             // 接口没给相关剧集（或这一部确实没有）：如实说明，不留一块空白。
-            content.addView(text("这一部暂时没有相关剧集",16f,TvStyle.textDim).apply {
+            content.addView(text("這一部暫時沒有相關劇集",16f,TvStyle.textDim).apply {
                 setPadding(pageInset(),dp(28),pageInset(),dp(18))
             },lp(-1,-2))
         } else {
@@ -248,7 +248,7 @@ internal fun MainActivity.showDetail(focusEpisode: Boolean, focusTarget: View?=n
             // 同系列各季排在前面并标注「第 N 季」（正在看的那一季写「正在看」），
             // 之后是官网的相关短剧（状态行用它自己的角标）。标题按有没有同系列区分。
             val seasonIds=works.seasons.map { it.id }.toSet()
-            val title=if(works.seasons.size>1) "同系列 ${works.seasons.size} 季 · 相关剧集" else "相关剧集"
+            val title=if(works.seasons.size>1) "同系列 ${works.seasons.size} 季 · 相關劇集" else "相關劇集"
             related.renderCompact(listOf(HomeScreen.Shelf("related",title,
                 works.items.map { item ->
                     val season=if(item.id in seasonIds) SeriesSeasons.season(item.title) else 0
@@ -258,7 +258,7 @@ internal fun MainActivity.showDetail(focusEpisode: Boolean, focusTarget: View?=n
                         season>0 -> "第 $season 季"
                         else -> ""
                     }
-                    HomeScreen.Entry(item,item.badge.ifBlank { "查看剧集" },badge=badge)
+                    HomeScreen.Entry(item,item.badge.ifBlank { "查看劇集" },badge=badge)
                 })),"",false)
             val host=row().apply { setPadding(pageInset()-dp(TvStyle.FOCUS_BLEED),0,pageInset()-dp(TvStyle.FOCUS_BLEED),0) }
             host.addView(related,lp(-1,-2))

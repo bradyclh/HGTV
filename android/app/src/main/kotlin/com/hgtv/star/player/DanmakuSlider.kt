@@ -53,13 +53,13 @@ internal class DanmakuSlider(
             val next = normalize(newValue)
             if (field == next) return
             field = next
-            contentDescription = "$label ${DanmakuStyle.percent(next)}，左右键调节"
+            contentDescription = "$label ${DanmakuStyle.percent(next)}，左右鍵調整"
             invalidate()
         }
 
     init {
         value = initial
-        contentDescription = "$label ${DanmakuStyle.percent(value)}，左右键调节"
+        contentDescription = "$label ${DanmakuStyle.percent(value)}，左右鍵調整"
     }
 
     private fun normalize(candidate: Float) =

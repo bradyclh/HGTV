@@ -20,11 +20,11 @@ import javax.net.ssl.SSLException
  */
 internal enum class FailureKind(val label: String, val code: String) {
     CODEC("片源格式", "NO_TV_CODEC"),
-    EMPTY("播放接口", "EMPTY_RESPONSE"),
-    REGISTER("设备注册", "DEVICE_REGISTER"),
-    EXPIRED("片源链接", "URL_EXPIRED"),
-    NETWORK("网络", "NETWORK"),
-    DECODE("解码", "DECODE"),
+    EMPTY("播放介面", "EMPTY_RESPONSE"),
+    REGISTER("裝置註冊", "DEVICE_REGISTER"),
+    EXPIRED("片源連結", "URL_EXPIRED"),
+    NETWORK("網路", "NETWORK"),
+    DECODE("解碼", "DECODE"),
     UNKNOWN("播放", "UNKNOWN"),
 }
 
@@ -48,40 +48,40 @@ internal object PlaybackFailure {
         val text = chain.joinToString("\n") { it.message.orEmpty() }
         fun has(vararg words: String) = words.any { text.contains(it) }
         return when {
-            has("没有电视可播放的清晰度", "没有可解码的视频轨道") -> FailureInfo(
-                FailureKind.CODEC, "这一集只有电视解不了的片源格式",
-                "平台只给了电视硬件解码器不支持的编码，换清晰度也没有用。可以先看其他集，稍后再回来。",
+            has("沒有電視可播放的畫質", "沒有可解碼的影片軌道") -> FailureInfo(
+                FailureKind.CODEC, "這一集只有電視解不了的片源格式",
+                "平台只給了電視硬體解碼器不支援的編碼，換畫質也沒有用。可以先看其他集，稍後再回來。",
                 retryable = false, offerLowerQuality = false,
             )
-            has("空响应", "播放接口暂不可用") -> FailureInfo(
-                FailureKind.EMPTY, "平台暂时没有返回播放信息",
-                "通常是平台调整了接口，所有剧集都会受影响。已经自动重试，稍后再试或检查 app 更新。",
+            has("空回應", "播放介面暫不可用") -> FailureInfo(
+                FailureKind.EMPTY, "平台暫時沒有回傳播放資訊",
+                "通常是平台調整了介面，所有劇集都會受影響。已經自動重試，稍後再試或檢查 app 更新。",
                 retryable = true, offerLowerQuality = false,
             )
-            has("设备尚未注册", "设备注册") -> FailureInfo(
-                FailureKind.REGISTER, "播放设备注册失败",
-                "电视还没拿到平台认可的设备身份。请检查网络与 DNS（广告过滤可能拦截注册域名）后重试。",
+            has("裝置尚未註冊", "裝置註冊") -> FailureInfo(
+                FailureKind.REGISTER, "播放裝置註冊失敗",
+                "電視還沒拿到平台認可的裝置身分。請檢查網路與 DNS（廣告過濾可能攔截註冊網域）後重試。",
                 retryable = true, offerLowerQuality = false,
             )
-            Regex("HTTP (403|404|410)").containsMatchIn(text) || has("视频资源已变化") -> FailureInfo(
-                FailureKind.EXPIRED, "视频链接已过期",
-                "暂停太久后链接会失效，重新获取即可，观看进度会保留。",
+            Regex("HTTP (403|404|410)").containsMatchIn(text) || has("影片資源已變化") -> FailureInfo(
+                FailureKind.EXPIRED, "影片連結已過期",
+                "暫停太久後連結會失效，重新取得即可，觀看進度會保留。",
                 retryable = true, offerLowerQuality = false,
             )
             chain.any { it is SocketTimeoutException || it is UnknownHostException || it is ConnectException || it is SSLException } ||
-                errorCode in 2000..2999 || has("timeout", "超时") -> FailureInfo(
-                FailureKind.NETWORK, "连接视频服务器失败",
-                "电视的网络可能不稳定，恢复后会从原来的位置继续播放。",
+                errorCode in 2000..2999 || has("timeout", "逾時") -> FailureInfo(
+                FailureKind.NETWORK, "連線影片伺服器失敗",
+                "電視的網路可能不穩定，恢復後會從原來的位置繼續播放。",
                 retryable = true, offerLowerQuality = true,
             )
             errorCode in 3000..4999 -> FailureInfo(
-                FailureKind.DECODE, "电视无法解码当前视频",
-                "可以尝试更低的清晰度，或换一集。",
+                FailureKind.DECODE, "電視無法解碼目前影片",
+                "可以嘗試更低的畫質，或換一集。",
                 retryable = false, offerLowerQuality = true,
             )
             else -> FailureInfo(
-                FailureKind.UNKNOWN, "播放失败",
-                "可以重试或切换清晰度，观看进度会保留。",
+                FailureKind.UNKNOWN, "播放失敗",
+                "可以重試或切換畫質，觀看進度會保留。",
                 retryable = problem is IOException, offerLowerQuality = true,
             )
         }

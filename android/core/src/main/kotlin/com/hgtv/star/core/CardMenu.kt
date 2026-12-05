@@ -31,14 +31,14 @@ object CardMenu {
         historyCollection: Boolean
     ): List<CardMenuItem> {
         val rows = mutableListOf(
-            CardMenuItem(if (hasProgress) "继续观看" else "直接播放", CardAction.RESUME),
-            CardMenuItem(if (favorite) "取消收藏" else "收藏这部剧", CardAction.FAVORITE),
-            CardMenuItem(if (queued) "移出稍后观看" else "加入稍后观看", CardAction.LATER),
-            CardMenuItem("查看剧集详情", CardAction.DETAIL)
+            CardMenuItem(if (hasProgress) "繼續觀看" else "直接播放", CardAction.RESUME),
+            CardMenuItem(if (favorite) "取消收藏" else "收藏這部劇", CardAction.FAVORITE),
+            CardMenuItem(if (queued) "移出稍後觀看" else "加入稍後觀看", CardAction.LATER),
+            CardMenuItem("查看劇集詳情", CardAction.DETAIL)
         )
-        if (inHistory) rows += CardMenuItem("删除记录", CardAction.DELETE_HISTORY)
-        if (hotList) rows += CardMenuItem("不在热播榜中显示", CardAction.HIDE_FROM_HOT)
-        if (historyCollection) rows += CardMenuItem("管理历史记录", CardAction.MANAGE_HISTORY)
+        if (inHistory) rows += CardMenuItem("刪除紀錄", CardAction.DELETE_HISTORY)
+        if (hotList) rows += CardMenuItem("不在熱播榜中顯示", CardAction.HIDE_FROM_HOT)
+        if (historyCollection) rows += CardMenuItem("管理歷史紀錄", CardAction.MANAGE_HISTORY)
         return rows
     }
 }
