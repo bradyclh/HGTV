@@ -147,8 +147,8 @@ object HistorySync {
                 .associate { it.substringBefore(':').trim().lowercase() to it.substringAfter(':').trim() }
             val bytes = when {
                 headers["transfer-encoding"]?.contains("chunked", true) == true -> chunked(input)
-                headers["content-length"] != null -> input.readNBytes(headers.getValue("content-length").toInt().also { require(it in 0..MAX_RESPONSE) })
-                else -> input.readNBytes(MAX_RESPONSE)
+                headers["content-length"] != null -> read(input, headers.getValue("content-length").toInt().also { require(it in 0..MAX_RESPONSE) })
+                else -> read(input, MAX_RESPONSE, exact = false)
             }
             val text = bytes.toString(Charsets.UTF_8)
             if (status != 200) error(runCatching { JSONObject(text).optString("error") }.getOrNull()?.ifBlank { null } ?: "同步伺服器回應 $status")
@@ -166,7 +166,22 @@ object HistorySync {
             if (b != '\r'.code) out.write(b)
             require(out.size() < 16 * 1024) { "同步伺服器回應無效" }
         }
-        return out.toString(Charsets.US_ASCII)
+        return String(out.toByteArray(), Charsets.US_ASCII)
+    }
+
+    /**
+     * 读 [count] 个字节（[exact]=false 时读到结尾或上限为止）。
+     * 不用 `InputStream.readNBytes`：电视（Android 11）没有它，API 33 才加。
+     */
+    private fun read(input: InputStream, count: Int, exact: Boolean = true): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (out.size() < count) {
+            val n = input.read(buffer, 0, minOf(buffer.size, count - out.size()))
+            if (n == -1) { require(!exact) { "同步伺服器回應不完整" }; break }
+            out.write(buffer, 0, n)
+        }
+        return out.toByteArray()
     }
 
     private fun chunked(input: InputStream): ByteArray {
@@ -175,7 +190,7 @@ object HistorySync {
             val size = line(input).substringBefore(';').trim().toInt(16)
             if (size == 0) break
             require(out.size() + size <= MAX_RESPONSE) { "同步資料太大" }
-            out.write(input.readNBytes(size)); line(input)
+            out.write(read(input, size)); line(input)
         }
         return out.toByteArray()
     }
