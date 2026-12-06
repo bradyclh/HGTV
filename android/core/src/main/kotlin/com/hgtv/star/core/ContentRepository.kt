@@ -153,6 +153,8 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
      * 一组补页里一个新条目都没有，就说明这个关键词在片库里已经找完了。
      */
     private val catalogSeen=linkedMapOf<String,MutableSet<String>>()
+    /** 第 1 页由官网提供结果的搜索（键同 [catalogKey]）：后面几页也走官网，不再回头找 App 的翻页游标。 */
+    private val websiteSearchKeys=linkedSetOf<String>()
     private fun catalogKey(types: List<ContentType>,keyword: String)="${types.joinToString("+") { it.storedValue }}:$keyword"
     /**
      * App 搜索接口还能不能用：空响应体说明平台对匿名设备已经不给数据了（实测所有线路、多组设备参数都一样）。
@@ -650,10 +652,12 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
     fun search(keyword: String, page: Int, type: ContentType): CatalogPage = search(keyword,page,listOf(type))
     private fun search(keyword: String, page: Int, types: List<ContentType>): CatalogPage {
         require(keyword.isNotBlank() && keyword.length<=80 && page in 1..100 && types.isNotEmpty())
+        val key=catalogKey(types,keyword)
+        val viaWebsite=page>1 && synchronized(websiteSearchKeys) { key in websiteSearchKeys }
         // 第 1 页总会试一次（平台恢复时能自动接回来）；后面几页在确认接口已关掉之后就不再空跑。
-        if(page==1 || appSearchAlive!=false) {
+        if(!viaWebsite && (page==1 || appSearchAlive!=false)) {
             val items=mutableListOf<Series>()
-            var hasMore=false; var answered=false; var expired=false
+            var hasMore=false; var answered=false; var expired=false; var tabFailed=false
             // AI 剧在 App 搜索接口里没有对应的 tab（见 [ContentType.searchable]），不请求它。
             types.filter { it in ContentType.searchable }.distinct().forEach { type ->
                 // 已经判死（空响应 = 设备没注册）就别再问另一个 tab：两个 tab 结论一致，
@@ -662,14 +666,56 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
                 try {
                     val result=appSearch(keyword,page,type)
                     answered=true; items+=result.items; if(result.hasMore) hasMore=true
-                } catch(e: SearchSessionExpiredException) { expired=true } catch(_: Exception) { }
+                } catch(e: SearchSessionExpiredException) { expired=true } catch(_: Exception) { tabFailed=true }
             }
-            // 有一个 tab 给了答案就用它：另一个 tab 空响应 / 少 tab 都不算失败。
-            if(answered) return CatalogPage(valid(items),hasMore && page<100)
+            // 2026-12-06 起注册设备也会拿到 `code 0` 的空壳：漫剧 tab 整个消失、短剧 tab 时有 `data: null`
+            // （[appSearch] 把这两种都当失败抛出）。第 1 页因此要求**每个 tab 都答上**才用 App 结果，
+            // 否则合并搜索会只剩短剧；交给官网（本身不分类型、能翻页）整页重搜。第 2 页起沿用第 1 页选定的来源。
+            if(answered && (page>1 || !tabFailed)) {
+                if(page==1) synchronized(websiteSearchKeys) { websiteSearchKeys.remove(key) }
+                return CatalogPage(valid(items),hasMore && page<100)
+            }
             // 所有 tab 都答不上、而且是游标过期：如实抛出去，让界面回到第 1 页重搜。
             if(expired && page>1) throw SearchSessionExpiredException()
         }
-        return if(page==1) websiteSearch(keyword,types) else catalogSearch(keyword,page,types)
+        // 2026-12-06 起官网搜索页不再服务端渲染（HTML 里没有 `_ROUTER_DATA`），结果改由
+        // `/api/search/result` 提供，而且能真正翻页。它不通时才退回旧的页面解析 / 片库目录。
+        if(page==1) synchronized(websiteSearchKeys) {
+            websiteSearchKeys.remove(key); websiteSearchKeys.add(key)
+            while(websiteSearchKeys.size>20) websiteSearchKeys.remove(websiteSearchKeys.first())
+        }
+        return try { websiteApiSearch(keyword,page,types) } catch(api: IOException) {
+            try { if(page==1) websiteSearch(keyword,types) else catalogSearch(keyword,page,types) }
+            catch(fallback: IOException) { fallback.addSuppressed(api); throw fallback }
+        }
+    }
+    /**
+     * 官网搜索接口（搜索页前端自己调的那一条）：
+     *
+     * ```
+     * GET https://hongguoduanju.com/api/search/result?aid=8662&query={关键词}&page={页码}
+     * ```
+     *
+     * 前端会带 `msToken` / `a_bogus`，实测不带也照常回；没有浏览器 User-Agent 时回 403。
+     * 响应 `searchList[]` 与旧页面的 `searchList` 同一套字段（`video_data` 即卡片），
+     * 每页 10 条，另带 `hasMore` / `totalPages`，不分内容类型。
+     */
+    private fun websiteApiSearch(keyword: String,page: Int,types: List<ContentType>): CatalogPage {
+        val url="$site/api/search/result?aid=$SUGGEST_APP_ID&query=${Signer.encode(keyword)}&page=$page"
+        val data=try { JSONObject(text(url)) } catch(_: org.json.JSONException) { throw IOException("搜尋回應格式異常") }
+        val rows=data.optJSONArray("searchList") ?: throw IOException("搜尋資料結構已變化")
+        val items=valid(rows.objects().map(::card))
+        // 与旧路径共用「已发过」名单：之后若退回片库目录补页，不会把这些再发一遍。
+        synchronized(catalogSeen) {
+            val key=catalogKey(types,keyword)
+            if(page==1) {
+                if(catalogSeen.size>=20) catalogSeen.keys.firstOrNull()?.let(catalogSeen::remove)
+                catalogSeen[key]=items.map { it.id }.toMutableSet()
+            } else catalogSeen.getOrPut(key) { mutableSetOf() }.addAll(items.map { it.id })
+        }
+        val totalPages=data.optInt("totalPages",0)
+        val more=data.optBoolean("hasMore",false) && (totalPages==0 || page<totalPages)
+        return CatalogPage(items,more && page<100)
     }
     /**
      * 官网搜索：一次只给前 10 条，而且**没有任何分页参数**
@@ -771,6 +817,8 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
         if(data.optInt("code",-1)!=0) throw IOException("搜尋介面暫不可用")
         val tabs=data.optJSONArray("search_tabs") ?: data.optJSONObject("data")?.optJSONArray("search_tabs") ?: throw IOException("搜尋格式異常")
         val tab=tabs.objects().firstOrNull { it.optInt("tab_type")==type.searchTab } ?: throw IOException("${type.label}搜尋暫不可用")
+        // `data: null` 是空壳（平台没给这一 tab 的结果），与「搜不到」的空数组 `[]` 区分开。
+        if(page==1 && (!tab.has("data") || tab.isNull("data"))) throw IOException("${type.label}搜尋暫不可用")
         val list=mutableListOf<Series>()
         for(cell in (tab.optJSONArray("data") ?: JSONArray()).objects()) {
             val cells=mutableListOf(cell)

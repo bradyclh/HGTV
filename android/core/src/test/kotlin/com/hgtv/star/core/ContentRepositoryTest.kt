@@ -527,7 +527,8 @@ class ContentRepositoryTest {
         assertEquals(listOf("888"),result.items.map { it.id })
         // 官网搜索自己只有 10 条，但后面还能从片库目录继续补，所以第 1 页不是终点。
         assertTrue(result.hasMore)
-        assertEquals(2,paths.size)
+        // App 搜索 → 官网搜索接口（这里回的是 HTML，解析失败）→ 旧的官网搜索页。
+        assertEquals(3,paths.size)
     }
 
     /**
@@ -566,7 +567,7 @@ class ContentRepositoryTest {
             """<script>_ROUTER_DATA={"loaderData":{"search_page":{"searchList":[{"series_id":"456","series_name":"測試短劇"}]}}}};</script>"""
         }
         assertEquals("456",repo.search("短劇",1,ContentType.SHORT).items.single().id)
-        assertEquals(2,paths.size)
+        assertEquals(3,paths.size)
     }
 
     /**
@@ -586,10 +587,42 @@ class ContentRepositoryTest {
             }
         }
         assertEquals(listOf("777"),repo.search("修仙",1,ContentType.COMIC).items.map { it.id })
-        assertEquals(2,paths.size)
+        assertEquals(3,paths.size)
         // 第 2 页从片库目录里接着补；接口已确认关掉之后不再空跑一次 App 搜索。
         assertEquals(listOf("778"),repo.search("修仙",2,ContentType.COMIC).items.map { it.id })
         assertEquals(1,paths.count { it.contains("bookapi") })
+    }
+
+    /**
+     * 2026-12-06 起官网搜索页不再服务端渲染，结果改由 `/api/search/result` 提供（能翻页）。
+     * 注册设备的 App 搜索又只回空壳（漫剧 tab 消失、短剧 tab `data: null`）：
+     * 合并搜索第 1 页要整页交给官网接口，第 2 页继续走官网接口，不能回头报「搜索结果已过期」。
+     */
+    @Test fun appSearchShellFallsBackToWebsiteApiAndKeepsPaging() {
+        val paths=mutableListOf<String>()
+        val repo=repository { request ->
+            paths+=request.url.encodedPath
+            when {
+                request.url.encodedPath.contains("bookapi") ->
+                    """{"code":0,"search_tabs":[{"tab_type":11,"data":null,"has_more":false},{"tab_type":1,"data":null}]}"""
+                request.url.encodedPath=="/api/search/result" -> {
+                    assertEquals("8662",request.url.queryParameter("aid"))
+                    assertEquals("修仙",request.url.queryParameter("query"))
+                    val page=request.url.queryParameter("page")!!.toInt()
+                    JSONObject().put("searchList",JSONArray().put(JSONObject().put("video_data",JSONObject()
+                        .put("series_id","90$page").put("series_title","修仙第${page}部").put("episode_cnt",10))))
+                        .put("hasMore",page<2).put("totalPages",2).toString()
+                }
+                else -> throw IOException("unexpected ${request.url}")
+            }
+        }
+        val first=repo.search("修仙")
+        assertEquals(listOf("901"),first.items.map { it.id })
+        assertTrue(first.hasMore)
+        val second=repo.search("修仙",2)
+        assertEquals(listOf("902"),second.items.map { it.id })
+        assertFalse(second.hasMore)
+        assertEquals(2,paths.count { it=="/api/search/result" })
     }
 
     /** 可选登录态：配置后按 `x-tt-token` 发出（整段 Cookie 再补一个 `Cookie` 头），留空就保持匿名请求。 */
