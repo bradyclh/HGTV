@@ -463,14 +463,20 @@ async function playPage(token, id, episodeNumber) {
   });
   // 點畫面播放／暫停（同 YouTube）。控制列是另外一層，點它不會落在 <video> 上；
   // 保險起見仍先記下按下時的狀態，瀏覽器自己已經切換過就不再切換。
-  let pausedAtPress = null, pausedBeforeClicks = null;
+  //
+  // 觸控（手機）照 YouTube App：控制列藏起來時點一下只叫出控制列，控制列在時點一下才播放／暫停；
+  // 雙擊全螢幕只給滑鼠（觸控的雙擊會先被當成兩次單擊切換，全螢幕用控制列的按鈕）。
+  let pausedAtPress = null, pausedBeforeClicks = null, touchPress = false, idleAtPress = false;
   video.addEventListener('pointerdown', (e) => {
     pausedAtPress = e.button === 0 ? video.paused : null;
     if (e.detail <= 1) pausedBeforeClicks = pausedAtPress;
+    touchPress = e.pointerType !== 'mouse';
+    idleAtPress = stage.classList.contains('idle');
   });
   // 雙擊＝全螢幕；兩次單擊的切換排在前面，這裡最後把播放狀態還原成雙擊之前的樣子。
   video.addEventListener('dblclick', (e) => {
     e.preventDefault();
+    if (touchPress) return;
     toggleFullscreen();
     const before = pausedBeforeClicks;
     setTimeout(() => { if (before !== null && video.paused !== before) togglePlay(); }, 0);
@@ -478,7 +484,7 @@ async function playPage(token, id, episodeNumber) {
   video.addEventListener('click', () => {
     const before = pausedAtPress;
     pausedAtPress = null;
-    if (before === null || !video.currentSrc || menuOpenAtPress) return;
+    if (before === null || !video.currentSrc || menuOpenAtPress || (touchPress && idleAtPress)) return;
     setTimeout(() => {
       if (video.paused !== before) return;
       togglePlay();
@@ -499,7 +505,7 @@ async function playPage(token, id, episodeNumber) {
   // 先拿好引用：換集時舊 <video> 還會發幾個事件，那時頁面已經換掉，用 id 現查會拿到 null。
   const playedBar = $('#played'), thumb = $('#thumb'), bufferedBar = $('#buffered');
   const rateButton = $('#b-rate'), danmakuButton = $('#b-dm'), fullscreenButton = $('#b-fs');
-  let dragging = false, dragRatio = 0, idleTimer = 0;
+  let dragging = false, dragRatio = 0, idleTimer = 0, mouse = true; // mouse：最近一次操作是不是滑鼠
   const ratioAt = (clientX) => { const r = seek.getBoundingClientRect(); return Math.min(1, Math.max(0, (clientX - r.left) / r.width)); };
   function paintProgress() {
     const duration = video.duration || 0;
@@ -588,13 +594,15 @@ async function playPage(token, id, episodeNumber) {
     stage.classList.remove('idle');
     clearTimeout(idleTimer);
     idleTimer = setTimeout(() => {
-      if (!video.paused && !dragging && !menuOpen() && !bar.matches(':hover')) stage.classList.add('idle');
-    }, 2500);
+      // 觸控點過按鈕後 :hover 會一直黏著，只有滑鼠才看游標是否停在控制列上。
+      if (!video.paused && !dragging && !menuOpen() && !(mouse && bar.matches(':hover'))) stage.classList.add('idle');
+    }, mouse ? 2500 : 3500);
   }
-  stage.addEventListener('pointermove', wake);
-  stage.addEventListener('pointerdown', wake);
-  stage.addEventListener('pointerleave', () => { if (!video.paused && !dragging && !menuOpen()) { clearTimeout(idleTimer); stage.classList.add('idle'); } });
-  bar.addEventListener('pointerleave', wake);
+  // 觸控每次手指抬起都會送 pointerleave，只有滑鼠移出畫面才立刻淡出。
+  stage.addEventListener('pointermove', (e) => { mouse = e.pointerType === 'mouse'; wake(); });
+  stage.addEventListener('pointerdown', (e) => { mouse = e.pointerType === 'mouse'; wake(); });
+  stage.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !video.paused && !dragging && !menuOpen()) { clearTimeout(idleTimer); stage.classList.add('idle'); } });
+  bar.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') wake(); });
 
   // ---- 控制列上的選集 / 設定面板 ----
   const panels = { eps: $('#p-eps'), set: $('#p-set') };

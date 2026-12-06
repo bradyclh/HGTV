@@ -106,7 +106,7 @@ h2 { font-size: 19px; margin: 0; }
 .ep.current { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
 .player-page { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
-.stage { position: relative; background: #000; border-radius: var(--radius); overflow: hidden; aspect-ratio: 16 / 9; }
+.stage { position: relative; background: #000; border-radius: var(--radius); overflow: hidden; aspect-ratio: 16 / 9; container-type: inline-size; }
 .stage video { position: absolute; inset: 0; width: 100%; height: 100%; background: #000; }
 body.fs .stage { position: fixed; inset: 0; z-index: 200; border-radius: 0; aspect-ratio: auto; }
 body.fs { overflow: hidden; }
@@ -132,8 +132,12 @@ body.fs { overflow: hidden; }
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 3;
   padding: 36px 12px 6px; background: linear-gradient(transparent, rgba(0, 0, 0, .72));
   opacity: 1; transition: opacity .35s ease;
+  /* 上方漸層只是背景：不吃點擊，點在它上面要落到影片（手機上畫面小，漸層佔了一大塊）。 */
+  pointer-events: none;
 }
-.stage.idle .bar { opacity: 0; pointer-events: none; }
+.bar > * { pointer-events: auto; }
+.stage.idle .bar { opacity: 0; }
+.stage.idle .bar > * { pointer-events: none; }
 .stage.idle, .stage.idle video { cursor: none; }
 .seek { position: relative; height: 16px; display: flex; align-items: center; cursor: pointer; touch-action: none; }
 .track { position: relative; width: 100%; height: 3px; background: rgba(255, 255, 255, .22); transition: height .12s; }
@@ -151,7 +155,9 @@ body.fs { overflow: hidden; }
   background: rgba(0, 0, 0, .8); color: #fff; padding: 2px 7px; border-radius: 4px; font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-.bar .row { display: flex; align-items: center; gap: 2px; color: #fff; }
+.bar .row { display: flex; align-items: center; gap: 2px; color: #fff; white-space: nowrap; }
+/* 按鈕不縮、文字不換行：排不下時由下面的窄版規則收起次要按鈕，而不是把控制列撐高蓋住畫面。 */
+.bar .row > * { flex-shrink: 0; }
 .ic {
   display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 38px; padding: 0;
   background: none; border: 0; border-radius: 6px; color: #fff; opacity: .9;
@@ -169,6 +175,30 @@ body.fs { overflow: hidden; }
 .ic.on { background: rgba(255, 255, 255, .14); opacity: 1; }
 .ic.step { width: auto; padding: 0 6px; gap: 0; font-size: 12px; font-weight: 600; }
 .ic.step svg { width: 20px; height: 20px; }
+
+/* 窄播放器（手機直拿）：收起音量（手機用實體鍵）、±秒數、倍速與彈幕（設定面板裡都有），
+   留下播放、換集、時間、選集、設定、全螢幕。依播放器寬度判斷，所以手機轉橫或全螢幕時會自動放回來。 */
+@container (max-width: 560px) {
+  .bar { padding: 28px 8px 4px; }
+  .bar .vol, .ic.step, #b-rate, #b-dm { display: none; }
+  .bar .time { margin-left: 4px; font-size: 12px; }
+  .ic.text { min-width: 0; padding: 0 6px; font-size: 13px; }
+  .panel { right: 8px; padding: 10px 12px; }
+  /* 直拿時播放器只有兩百多 px 高：面板限高可捲，免得上緣被裁掉（全螢幕不限）。 */
+  body:not(.fs) .panel { max-height: 120px; overflow: auto; }
+  .set-panel { gap: 6px; }
+  .set-panel select { padding: 3px 8px; }
+}
+@container (max-width: 360px) {
+  #b-prev { display: none; }
+}
+/* 觸控：進度條加大好拖，滑鼠的 hover 效果不適用。 */
+@media (pointer: coarse) {
+  .seek { height: 24px; }
+  .track { height: 4px; }
+  .thumb { transform: scale(1); }
+  .ic:hover { background: none; }
+}
 
 /* 控制列上方的彈出面板（選集 / 設定），全螢幕時也能用。 */
 .panel {
