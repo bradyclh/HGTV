@@ -61,6 +61,25 @@ internal object EpisodeDirectory {
         return ids
     }
 
+    /**
+     * `multi_video_detail/v1` 的分集：`data.{剧集 ID}.video_data.video_list[]`，按 `vid_index` 排序。
+     * 部分回应不包剧集 ID 那一层，直接是 `data.video_data`，两种都认。
+     */
+    fun parseMultiVideoDetail(body: String, seriesId: String, expectedCount: Int): List<String> {
+        if (body.isBlank()) throw IOException("劇集詳情暫無回應")
+        val root = try { JSONObject(body) } catch (_: org.json.JSONException) {
+            throw IOException("劇集詳情回應格式異常")
+        }
+        if (root.has("code") && root.optInt("code", -1) != 0) throw IOException("劇集詳情暫不可用：${root.optString("message").take(60)}")
+        val data = root.optJSONObject("data")
+        val entry = data?.optJSONObject(seriesId) ?: data
+        val rows = entry?.optJSONObject("video_data")?.optJSONArray("video_list") ?: JSONArray()
+        val ids = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+            .sortedBy { it.optInt("vid_index", 0) }.map { it.str("vid") }
+        if (!valid(ids, expectedCount)) throw IOException("劇集詳情分集缺失或異常（${ids.size}/$expectedCount）")
+        return ids
+    }
+
     private fun valid(ids: List<String>, expectedCount: Int): Boolean =
         ids.isNotEmpty() && ids.size >= expectedCount &&
             ids.all { it.matches(numericId) } && ids.distinct().size == ids.size

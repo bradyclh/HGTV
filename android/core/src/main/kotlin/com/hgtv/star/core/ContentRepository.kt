@@ -1072,8 +1072,13 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
         val o=extractRouter(html).getJSONObject("loaderData").optJSONObject("detail_page")?.optJSONObject("seriesDetail") ?: throw IOException("劇集詳情暫不可用")
         // 官网目录只剩 3 个混淆预览 ID 时（2026-11-27 起），改从 App 目录接口取完整分集。
         val expected=EpisodeDirectory.expectedCount(o)
+        // 2026-12-06 起新上架的剧在目录接口回 101104、`video_detail` 不论身份都回 110001，
+        // 只有 `multi_video_detail` 给得出全分集，所以它排在 `video_detail` 前面。
         val episodes=EpisodeDirectory.fromWeb(o) ?: try { directoryEpisodes(id,expected) } catch(directory: IOException) {
-            try { videoDetailEpisodes(id,expected) } catch(detail: IOException) { detail.addSuppressed(directory); throw detail }
+            try { multiVideoDetailEpisodes(id,expected) } catch(multi: IOException) {
+                multi.addSuppressed(directory)
+                try { videoDetailEpisodes(id,expected) } catch(detail: IOException) { detail.addSuppressed(multi); throw detail }
+            }
         }
         // 简介页下方那一栏不在这里取：它是 App 详情页的「相关作品」cell
         // （`GET /reading/bookapi/plan/v:version/`，见 [related]），要额外发一次请求，
@@ -1100,6 +1105,33 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
         throw IOException("完整分集暫不可用（${failure?.message.orEmpty()}），請稍後重試",failure)
     }
     private val directoryHosts=listOf("api5-normal-sinfonlinea.fqnovel.com","api5-normal-sinfonlineb.fqnovel.com")
+    /**
+     * 分集来源：`POST /novel/player/multi_video_detail/v1/`，body 带 `series_id` 与 `biz_param`，
+     * 回 `data.{剧集 ID}.video_data.video_list[]`。
+     * 2026-12-06 实测：目录接口 101104、`video_detail` 110001 的剧，这条匿名与本机身份都给全分集。
+     * 先走匿名（与 [videoDetailEpisodes] 同理），失败再带本机身份。
+     */
+    private fun multiVideoDetailEpisodes(id: String, expectedCount: Int): List<String> {
+        var failure: IOException?=null
+        val body=JSONObject()
+            .put("biz_param",JSONObject()
+                .put("detail_page_version",0).put("disable_digg_stat",false).put("disable_video_relate_book",false)
+                .put("need_all_video_definition",false).put("need_mp4_align",false).put("screen_width_px","900")
+                .put("source",7).put("use_os_player",false).put("use_server_dns",false))
+            .put("series_id",id).toString().toByteArray()
+        for(anonymous in listOf(true,false)) for(host in directoryHosts) {
+            val values=(if(anonymous) deviceValues("72232","7.2.2.32",VendorConstants.device) else appValues()).apply { put("series_id",id) }
+            try {
+                val request=signer.sign("https://$host/novel/player/multi_video_detail/v1/",values,body)
+                val raw=text(request.url,if(anonymous) request else request.withSession())
+                return EpisodeDirectory.parseMultiVideoDetail(raw,id,expectedCount)
+            } catch(e: IOException) {
+                failure?.let(e::addSuppressed)
+                failure=e
+            }
+        }
+        throw failure ?: IOException("劇集詳情暫不可用")
+    }
     /**
      * 备援分集来源：`/novel/player/video_detail/v1/?series_id={剧集 ID}`，回 `data.video_data.video_list[]`。
      * 真人剧 / AI 剧在目录接口上常回 101104「该书不存在」，这条仍给得出完整分集。
