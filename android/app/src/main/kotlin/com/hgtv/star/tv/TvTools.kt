@@ -299,12 +299,43 @@ class TvTools(private val activity: Activity) {
         // 用户按左右键还会被输入框吃掉，想按「取消」得先往下走。
         open(next,anchor)
     }
+    /**
+     * 观看记录同步：填 Mac 上网页服务的区域网路地址（`192.168.1.170:8686`），电视与网页共用一份观看记录。
+     *
+     * 只收内网地址（规则见 [HistorySync.normalizeServer]）；[status] 是最近一次同步的结果。
+     */
+    fun historySync(anchor: View?,current: String,status: String,save: (String)->Unit,clear: ()->Unit) {
+        val next=TvDialog(activity,"觀看紀錄同步")
+        next.message("和 Mac 上的網頁版共用同一份觀看紀錄：電視看到哪，網頁就從哪接著看，反之亦然；刪除與清空也會同步。\n\n" +
+            "填 Mac 網頁服務的區域網路位址（Mac 上執行 tools/web.sh --host 0.0.0.0 時顯示的那個），例如 192.168.1.170:8686。\n\n" +
+            "目前：${if(current.isBlank()) "未設定" else "$current · $status"}")
+        val input=sessionIdField("例如 192.168.1.170:8686").apply {
+            setText(current.removePrefix("http://"))
+            inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            ellipsize=null
+        }
+        next.content.addView(input,LinearLayout.LayoutParams(-1,dp(SESSION_FIELD_HEIGHT+2*TvStyle.SOFT_BAND))
+            .apply { topMargin=dp(TvStyle.GAP_BLOCK) })
+        val cancel=next.button("取消") {}
+        val buttons=mutableListOf(cancel)
+        if(current.isNotBlank()) buttons+=next.button("停止同步") { clear() }
+        val submit=next.button("儲存並同步",keepOpen=true) {
+            val value=com.hgtv.star.core.HistorySync.normalizeServer(input.text.toString())
+            if(value==null) { input.error="請填區域網路位址，例如 192.168.1.170:8686"; return@button }
+            next.dismiss()
+            save(value)
+        }
+        buttons+=submit
+        input.nextFocusDownId=submit.id
+        buttons.forEach { it.nextFocusUpId=input.id }
+        open(next,anchor)
+    }
     /** 手填 sessionid 的输入框：外观与搜索页那一条一致（凹陷槽 + 胶囊圆角 + 焦点加深）。 */
-    private fun sessionIdField(): EditText {
+    private fun sessionIdField(hintText: String="在此貼上 sessionid，或整段 Cookie"): EditText {
         val band=dp(TvStyle.SOFT_BAND)
         val view=EditText(activity).apply {
             id=View.generateViewId()
-            hint="在此貼上 sessionid，或整段 Cookie"
+            hint=hintText
             // 字号比按钮正文大一档（20sp）：这一行是弹窗里唯一要读的东西，
             // 32 位十六进制串在小字下很难核对。
             textSize=SESSION_FIELD_TEXT

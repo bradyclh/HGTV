@@ -190,7 +190,7 @@ internal fun MainActivity.showEpisodePanel(anchor: View) {
     // 翻页方式一致：左右到行两端、上下到第一行 / 最后一行到边缘翻页。
     val resume=library.progress(data.series.id)
     val grid=EpisodeGrid(this,data.episodes.size,episodeIndex,
-        watchedBefore(data.episodes,resume?.episodeId,resume?.completed==true,library.watched(data.series.id)),player=true,
+        watchedBefore(data.episodes,resume?.episodeId,resume?.completed==true,library.watched(data.series.id),resume?.episodeIndex ?: -1),player=true,
         { selected ->
             if(selected==episodeIndex) episodePanel?.dismiss()
             else { episodePanel?.dismiss(); playEpisode(selected) }
@@ -216,6 +216,9 @@ internal fun MainActivity.saveProgress(completed: Boolean=false) {
     val progress=WatchProgress(data.series,data.episodes[episodeIndex],episodeIndex,p.currentPosition.coerceAtLeast(0),p.duration.coerceAtLeast(0),completed || p.playbackState==Player.STATE_ENDED,System.currentTimeMillis())
     library.save(progress)
     syncProgress(progress,data.episodes.size)
+    historySync.total(data.series.id,data.episodes.size)
+    // 播放中每 5 秒存一次，同步节流到 30 秒一次；看完这一集立刻推。
+    if(completed || progress.completed) historySync.now() else historySync.schedule()
 }
 internal fun MainActivity.releasePlayer() {
     cancelRecovery(); cancelPrefetch(); mediaSession.deactivate(); tvTools.close()

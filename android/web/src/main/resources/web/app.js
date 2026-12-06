@@ -29,8 +29,9 @@ const fmtTime = (seconds) => {
 };
 
 // ---------- 使用者資料（收藏 / 觀看進度 / 設定） ----------
-// 沒登入（本機直接連線）時存在 localStorage；透過 Cloudflare Access 登入後改存在伺服器上的個人紀錄，
-// 每次異動送一筆操作給 /api/library（不整份覆蓋，多台裝置同時看也不會互相蓋掉）。
+// 紀錄存在伺服器：區域網路直接連線時是全家共用的那一份（電視也同步到這裡），透過 Cloudflare Access
+// 登入後是個人紀錄。每次異動送一筆操作給 /api/library（不整份覆蓋，多台裝置同時看也不會互相蓋掉）；
+// 伺服器連不上時才退回這台瀏覽器的 localStorage。
 const store = (() => {
   const KEY = 'hgtv-web';
   const DEFAULTS = { quality: 1080, rate: 1, danmaku: 'full', autoNext: true, volume: 1 };
@@ -56,8 +57,8 @@ const store = (() => {
     async init() {
       try {
         const me = await fetch('/api/me').then((r) => r.json());
-        if (!me.email) return;
-        const importedKey = `${KEY}-imported:${me.email}`;
+        if (!me.email && !me.library) return;
+        const importedKey = `${KEY}-imported:${me.email || 'home'}`;
         let imported = false;
         try { imported = localStorage.getItem(importedKey) === '1'; } catch { /* 讀不到就當沒匯入過 */ }
         const hasLocal = data.favorites.length || Object.keys(data.progress).length;
@@ -71,6 +72,17 @@ const store = (() => {
       } catch { /* 拿不到就照本機模式用 */ }
     },
     get user() { return user; },
+    /** 重新取一次伺服器上的紀錄（電視或別台裝置剛看過的會出現）。 */
+    async refresh() {
+      if (!user) return false;
+      try {
+        const response = await fetch('/api/library');
+        if (!response.ok) return false;
+        const before = JSON.stringify(data.progress);
+        adopt(await response.json());
+        return JSON.stringify(data.progress) !== before;
+      } catch { return false; /* 連不上就沿用手上的 */ }
+    },
     get settings() { return data.settings; },
     setting(name, value) {
       data.settings[name] = value;
@@ -89,11 +101,14 @@ const store = (() => {
     },
     favorites: () => data.favorites,
     progress: (id) => data.progress[id],
-    saveProgress(series, episode, time, duration, total) {
+    saveProgress(series, episode, time, duration, total, episodeId) {
       const old = data.progress[series.id] || { watched: [] };
       const watched = new Set(old.watched);
       if (duration && time / duration > 0.9) watched.add(episode);
       const entry = { series: brief(series), episode, time, duration, total, watched: [...watched].slice(-2000), at: Date.now() };
+      // 電視續播靠 episodeId 對集；completed 讓電視知道這集已看完、下次從下一集開始。
+      if (episodeId) entry.episodeId = episodeId;
+      if (duration) entry.completed = time >= duration - 2;
       data.progress[series.id] = entry;
       save();
       send('PUT', `/progress/${series.id}`, entry);
@@ -297,7 +312,7 @@ async function libraryPage() {
       ${history.length ? `<div class="grid">${history.map((h) => card(h.series, { href: `#/play/${h.series.id}/${h.episode + 1}`, sub: `第 ${h.episode + 1} 集 · ${fmtTime(h.time)}`, progress: h.duration ? h.time / h.duration : null })).join('')}</div>` : '<div class="empty">還沒有觀看紀錄</div>'}</section>
     <section class="section"><div class="section-head"><h2>我的收藏</h2></div>
       ${favorites.length ? `<div class="grid">${favorites.map((s) => card(s)).join('')}</div>` : '<div class="empty">還沒有收藏，在劇集頁按「收藏」加入</div>'}</section>
-    <p class="hint">${store.user ? `收藏與觀看紀錄已同步到 ${esc(store.user.email)}，換裝置登入同一個帳號也看得到。` : '收藏與觀看紀錄只存在這個瀏覽器。'}</p>`;
+    <p class="hint">${store.user?.email ? `收藏與觀看紀錄已同步到 ${esc(store.user.email)}，換裝置登入同一個帳號也看得到。` : store.user ? '觀看紀錄與家裡的電視、其他瀏覽器共用（存在這台 Mac 上）。' : '收藏與觀看紀錄只存在這個瀏覽器。'}</p>`;
   $('#clear')?.addEventListener('click', () => { if (confirm('清除所有觀看紀錄？')) { store.clearHistory(); libraryPage(); } });
 }
 
@@ -445,7 +460,7 @@ async function playPage(token, id, episodeNumber) {
   });
   video.addEventListener('volumechange', () => store.setting('volume', video.volume));
   let lastSave = 0;
-  const save = () => { if (video.duration) store.saveProgress(s, index, video.currentTime, video.duration, total); };
+  const save = () => { if (video.duration) store.saveProgress(s, index, video.currentTime, video.duration, total, vid); };
   video.addEventListener('timeupdate', () => { if (Date.now() - lastSave > 5000) { lastSave = Date.now(); save(); } });
   // 自動連播的預先載入：這集播了一小段之後，讓伺服器先把下一集的開頭準備好（短劇一集常常只有一兩分鐘）。
   let prefetched = false;
@@ -896,9 +911,17 @@ function route() {
     play: () => playPage(token, rest[0], parseInt(rest[1], 10) || 1),
     library: () => libraryPage(token),
   };
-  Promise.resolve((pages[name] || pages[''])()).catch((error) => { if (token === routeToken) view.innerHTML = errorBox(error); });
+  // 會用到觀看進度的頁面先取一次伺服器上的最新紀錄：電視剛看到哪，這裡就從哪接著看。
+  const fresh = ['', 'detail', 'play', 'library'].includes(pages[name] ? name : '') ? store.refresh() : null;
+  Promise.resolve(fresh).then(() => token === routeToken && (pages[name] || pages[''])()).catch((error) => { if (token === routeToken) view.innerHTML = errorBox(error); });
 }
 window.addEventListener('hashchange', route);
+// 切回這個分頁時：首頁與紀錄頁的觀看紀錄若被電視或別台裝置改過，就重畫一次。
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible') return;
+  const name = location.hash.replace(/^#\/?/, '').split('/')[0];
+  if (['', 'library'].includes(name) && await store.refresh()) route();
+});
 // 版本檢查：跑著的服務比原始碼舊（程式更新了卻沒重啟）時，在頁首下方提示重啟指令。
 async function checkVersion() {
   try {
@@ -913,7 +936,7 @@ checkVersion();
 setInterval(checkVersion, 10 * 60 * 1000);
 store.init().finally(() => {
   const user = store.user;
-  if (user) {
+  if (user?.email) {
     const el = document.getElementById('user');
     el.innerHTML = `<span title="${esc(user.email)}">${esc(user.email.split('@')[0])}</span><a href="${esc(user.logout)}">登出</a>`;
     el.hidden = false;

@@ -145,8 +145,39 @@ class Library(context: Context) {
     fun unhideAll() { state().unhideAll(); persist("hidden") }
     fun rememberSearch(query: String) { state().rememberSearch(query); persist("searches") }
     fun clearSearches() { state().clearSearches(); persist("searches") }
-    fun removeHistory(id: String) { state().removeHistory(id); persist("progress", "watched") }
-    fun clearHistory() { state().clearHistory(); persist("progress", "watched") }
+    fun removeHistory(id: String) {
+        state().removeHistory(id); persist("progress", "watched")
+        setTombstones(tombstones().delete(id, System.currentTimeMillis()))
+    }
+    fun clearHistory() {
+        state().clearHistory(); persist("progress", "watched")
+        setTombstones(tombstones().clear(System.currentTimeMillis()))
+    }
+    /**
+     * 观看记录同步的删除墓碑（见 [HistorySync.Tombstones]）：本机删过、清空过的记录留个时间，
+     * 同步时告诉服务器，也挡住服务器上比它旧的那份再被同步回来。不进备份。
+     */
+    private var tombstoneCache: HistorySync.Tombstones? = null
+    fun tombstones(): HistorySync.Tombstones = tombstoneCache ?: runCatching {
+        HistorySync.Tombstones.decode(org.json.JSONObject(prefs.getString("syncTombstones", null) ?: "{}"))
+    }.getOrDefault(HistorySync.Tombstones()).also { tombstoneCache = it }
+    private fun setTombstones(value: HistorySync.Tombstones) {
+        if (value == tombstones()) return
+        tombstoneCache = value
+        put("syncTombstones", value.json().toString())
+    }
+    /** 同步合并后的结果写回本机：历史整份替换，墓碑取联集。 */
+    fun applySync(merged: HistorySync.Merged) {
+        if (merged.changed) { state().replaceHistory(merged.history); persist("progress", "watched") }
+        setTombstones(tombstones().merge(merged.tombstones))
+    }
+    /**
+     * 观看记录同步服务器（Mac 上的网页服务，例如 `http://192.168.1.170:8686`）；空串 = 不同步。
+     * 与搜索登录态一样存在 session 文件里，不进备份。
+     */
+    var syncServer: String
+        get() = sessionPrefs.getString("sync-server", "").orEmpty()
+        set(value) { sessionPrefs.edit().putString("sync-server", value.trim()).apply() }
     fun observeFavorite(id: String, count: Int, now: Long, acknowledge: Boolean = false) {
         if (state().observeFavorite(id, count, now, acknowledge)) persist("favoriteUpdates")
     }

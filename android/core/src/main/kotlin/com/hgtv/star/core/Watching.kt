@@ -19,9 +19,15 @@ class RecoveryBudget {
 
 data class ResumeTarget(val index: Int,val position: Long)
 object ResumePlayback {
-    fun target(episodes: List<String>,episodeId: String?,position: Long,completed: Boolean): ResumeTarget {
+    /** 记录对应的是第几集：先按 episodeId 找；找不到（空的或平台换了 ID）时用记下的下标，越界回 -1。 */
+    fun episodeAt(episodes: List<String>,episodeId: String?,episodeIndex: Int): Int {
+        val byId=if(episodeId.isNullOrEmpty()) -1 else episodes.indexOf(episodeId)
+        return if(byId>=0) byId else if(episodeId.isNullOrEmpty() && episodeIndex in episodes.indices) episodeIndex else -1
+    }
+    /** [episodeIndex]：episodeId 对不上时（网页同步来的旧记录没有它）退回按集数下标续播。 */
+    fun target(episodes: List<String>,episodeId: String?,position: Long,completed: Boolean,episodeIndex: Int=-1): ResumeTarget {
         require(episodes.isNotEmpty())
-        val index=episodes.indexOf(episodeId)
+        val index=episodeAt(episodes,episodeId,episodeIndex)
         if(index<0) return ResumeTarget(0,0)
         return if(completed) ResumeTarget((index+1).coerceAtMost(episodes.lastIndex),0)
             else ResumeTarget(index,position.coerceAtLeast(0))

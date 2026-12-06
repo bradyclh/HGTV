@@ -131,6 +131,14 @@ internal fun MainActivity.settings(parent: LinearLayout) {
     hidden=setting(device,"恢復隱藏的劇集  ·  ${library.hidden().size} 部") {
         library.unhideAll(); hidden.text="恢復隱藏的劇集  ·  0 部"
     }
+    // 观看记录同步：与 Mac 上的网页版共用一份观看记录（见 HistorySyncer）。
+    fun syncLabel()="觀看紀錄同步  ·  "+library.syncServer.removePrefix("http://").ifBlank { "未設定" }
+    lateinit var syncRow: TvButton
+    syncRow=setting(device,syncLabel()) {
+        tvTools.historySync(syncRow,library.syncServer,historySync.status,{ value ->
+            library.syncServer=value; syncRow.text=syncLabel(); historySync.now(); showHint("已開始同步觀看紀錄")
+        },{ library.syncServer=""; historySync.stop(); syncRow.text=syncLabel() })
+    }
     // 「版本与更新」：打开更新弹窗，可以手动检查、下载并交给系统安装。
     // 有新版本时进入应用会主动提示一次；选过「暂不更新」后不再主动提示，
     // 直到装上任何新版本（见 AppUpdater.declined）。

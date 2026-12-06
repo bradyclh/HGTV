@@ -216,9 +216,9 @@ internal class EpisodeGrid(
  * 本机只记每部剧的**一个**续播点（[WatchProgress]），因此按「续播点之前都看过」推算：
  * 整部标记看完 → 全部；续播那一集已看完 → 含那一集；否则不含。续播点不在集列表里（换过源）→ 不打勾。
  */
-internal fun watchedBefore(episodes: List<String>, episodeId: String?, completed: Boolean, seriesWatched: Boolean): Int {
+internal fun watchedBefore(episodes: List<String>, episodeId: String?, completed: Boolean, seriesWatched: Boolean, episodeIndex: Int = -1): Int {
     if (seriesWatched) return episodes.size
-    val index = episodes.indexOf(episodeId ?: return 0)
+    val index = com.hgtv.star.core.ResumePlayback.episodeAt(episodes, episodeId, episodeIndex)
     if (index < 0) return 0
     return if (completed) index + 1 else index
 }

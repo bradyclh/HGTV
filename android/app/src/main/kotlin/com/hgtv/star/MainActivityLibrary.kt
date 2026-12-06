@@ -40,7 +40,7 @@ internal fun MainActivity.loadLibrary() {
     library.loadAsync(onFailure={ problem ->
         if(!isDestroyed) { libraryLoadError=problem; if(foreground) showLibraryError(problem) }
     }) {
-        if(!isDestroyed && foreground) { applySessionToken(); applyAccount(); showCatalog(load=true); favoriteMonitor.check(); if(repository.signedIn) loadAccount() }
+        if(!isDestroyed && foreground) { applySessionToken(); applyAccount(); showCatalog(load=true); favoriteMonitor.check(); if(repository.signedIn) loadAccount(); historySync.now() }
     }
 }
 /**

@@ -401,6 +401,8 @@ class MainActivity: Activity() {
     internal lateinit var mediaSession: TvMediaSession
     /** 应用内更新：前台空闲时检查新版，下载校验后交给系统安装器。 */
     internal lateinit var appUpdater: AppUpdater
+    /** 与网页版共用观看记录（设定了同步服务器才动作）。 */
+    internal val historySync=HistorySyncer(this)
     internal val sleepTimer=SleepTimer { android.os.SystemClock.elapsedRealtime() }
     internal var sleepStopped=false
     internal var playerView: PlayerView?=null
@@ -872,11 +874,12 @@ class MainActivity: Activity() {
         } else libraryLoadError?.let(::showLibraryError)
         // 文件选择器回来的那一次：等上面这一轮页面重建（它会 cancelWork）走完，再读文件导入。
         if(pendingAccountUri!=null) main.post { consumePendingAccountFile() }
+        if(library.isLoaded) historySync.now()
     }
     override fun onPause() {
         foreground=false; main.removeCallbacks(tick); cancelRecovery(); cancelPrefetch(); mediaSession.deactivate(); appUpdater.pause()
         sleepTimer.cancel(); sleepChoice=0; favoriteMonitor.stop(); detailAutoplay=false; requestedAutoplay=false; pausedForLifecycle=true
-        player?.pause(); saveProgress(); library.flush(); super.onPause()
+        player?.pause(); saveProgress(); library.flush(); historySync.now(); super.onPause()
     }
     override fun onStop() {
         restoreStoppedPage=true; generation++; cancelWork(); tvTools.close()
@@ -893,7 +896,7 @@ class MainActivity: Activity() {
     override fun onDestroy() {
         generation++; cancelWork()
         if(networkRegistered) connectivity.unregisterNetworkCallback(networkCallback)
-        favoriteMonitor.destroy(); tvTools.destroy(); appUpdater.destroy(); saveProgress(); releasePlayer(); library.close()
+        favoriteMonitor.destroy(); tvTools.destroy(); appUpdater.destroy(); saveProgress(); historySync.stop(); releasePlayer(); library.close()
         artwork.close(); releaseCatalogViews(); mediaSession.release(); main.removeCallbacksAndMessages(null)
         io.shutdownNow(); prefetchWorker.shutdownNow(); danmakuWorker.shutdownNow(); networkCleanup.shutdown()
         Thread({ repository.http.dispatcher.cancelAll(); repository.http.connectionPool.evictAll(); repository.http.dispatcher.executorService.shutdown() },"hgtv-network-cleanup").start()

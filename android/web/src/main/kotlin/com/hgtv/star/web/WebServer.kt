@@ -113,7 +113,9 @@ private class Api(private val repository: ContentRepository, private val device:
             when {
                 path=="me" -> JSONObject().put("email",user ?: JSONObject.NULL)
                     .put("logout",if(user!=null) "/cdn-cgi/access/logout" else JSONObject.NULL)
-                path=="library" || path.startsWith("library/") -> libraryRoute(exchange,user ?: throw HttpError(401,"沒有登入，紀錄存在這個瀏覽器"),path.removePrefix("library").trimStart('/'))
+                    // 區域網路直接連線也有伺服器紀錄：家裡的瀏覽器與電視共用 [UserLibrary.HOME] 那一份。
+                    .put("library",true)
+                path=="library" || path.startsWith("library/") -> libraryRoute(exchange,user ?: UserLibrary.HOME,path.removePrefix("library").trimStart('/'))
                 else -> contentRoute(path,::param,::id,::page)
             }
         } catch(problem: HttpError) {
@@ -129,7 +131,8 @@ private class Api(private val repository: ContentRepository, private val device:
     /**
      * 登入者的紀錄：
      * `GET library`、`POST library/import`、`PUT|DELETE library/progress/{id}`、`DELETE library/progress`、
-     * `PUT|DELETE library/favorites/{id}`、`PUT library/settings`。寫入後回傳整份最新紀錄。
+     * `PUT|DELETE library/favorites/{id}`、`PUT library/settings`、`POST library/sync`（電視整份同步觀看紀錄）。
+     * 寫入後回傳整份最新紀錄。
      */
     private fun libraryRoute(exchange: HttpExchange,user: String,rest: String): JSONObject {
         val method=exchange.requestMethod.uppercase()
@@ -138,11 +141,17 @@ private class Api(private val repository: ContentRepository, private val device:
             if(bytes.size>MAX_BODY) throw HttpError(413,"資料太大")
             return runCatching { JSONObject(String(bytes,Charsets.UTF_8)) }.getOrElse { throw HttpError(400,"資料格式錯誤") }
         }
+        // 區域網路沒有登入：別的網站在瀏覽器裡跨站送來的寫入（帶著不同的 Origin）一律拒絕。
+        if(method!="GET") exchange.requestHeaders.getFirst("Origin")?.let { origin ->
+            val host=exchange.requestHeaders.getFirst("Host").orEmpty()
+            if(runCatching { java.net.URI(origin).authority }.getOrNull()!=host) throw HttpError(403,"不接受跨站寫入")
+        }
         val parts=rest.split('/').filter { it.isNotEmpty() }
         fun target() = parts.getOrNull(1)?.takeIf { it.matches(idPattern) } ?: throw HttpError(400,"劇集 ID 無效")
         return when {
             parts.isEmpty() && method=="GET" -> library.get(user)
             parts==listOf("import") && method=="POST" -> library.import(user,body())
+            parts==listOf("sync") && method=="POST" -> library.sync(user,body())
             parts==listOf("settings") && method=="PUT" -> library.putSettings(user,body())
             parts==listOf("progress") && method=="DELETE" -> library.clearProgress(user)
             parts.firstOrNull()=="progress" && parts.size==2 && method=="PUT" -> library.putProgress(user,target(),body())

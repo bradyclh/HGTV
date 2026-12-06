@@ -33,6 +33,41 @@ class UserLibraryTest {
         assertEquals(setOf(0, 1, 2), (0 until entry.getJSONArray("watched").length()).map { entry.getJSONArray("watched").getInt(it) }.toSet())
     }
 
+    @Test fun deletedProgressIsNotResurrectedByOlderSync() {
+        library.putProgress(UserLibrary.HOME, "1", progress("1", 2, at = 100))
+        library.deleteProgress(UserLibrary.HOME, "1")
+        // 電視還沒拿到刪除，又把同一份舊進度送上來：不能長回來。
+        library.sync(UserLibrary.HOME, JSONObject().put("progress", JSONObject().put("1", progress("1", 2, at = 100))))
+        val doc = library.get(UserLibrary.HOME)
+        assertFalse(doc.getJSONObject("progress").has("1"))
+        assertTrue(doc.getJSONObject("deleted").has("1"))
+        // 刪除之後真的又看了（較新）就收下。
+        library.sync(UserLibrary.HOME, JSONObject().put("progress", JSONObject().put("1", progress("1", 3, at = System.currentTimeMillis() + 1000))))
+        assertEquals(3, library.get(UserLibrary.HOME).getJSONObject("progress").getJSONObject("1").getInt("episode"))
+    }
+
+    @Test fun syncAppliesRemoteTombstonesAndKeepsTvFields() {
+        library.putProgress(UserLibrary.HOME, "1", progress("1", 2, at = 100))
+        library.putProgress(UserLibrary.HOME, "2", progress("2", 4, at = 100))
+        val tv = progress("3", 7, at = 300).put("episodeId", "v123_ab").put("completed", true)
+        val doc = library.sync(UserLibrary.HOME, JSONObject().put("deleted", JSONObject().put("1", 150)).put("progress", JSONObject().put("3", tv)))
+        val progress = doc.getJSONObject("progress")
+        assertFalse(progress.has("1"))
+        assertTrue(progress.has("2"))
+        assertEquals("v123_ab", progress.getJSONObject("3").getString("episodeId"))
+        assertTrue(progress.getJSONObject("3").getBoolean("completed"))
+        // 網頁之後送同一集、沒帶 episodeId 的較新進度：沿用電視的 episodeId。
+        library.putProgress(UserLibrary.HOME, "3", progress("3", 7, at = 400))
+        assertEquals("v123_ab", library.get(UserLibrary.HOME).getJSONObject("progress").getJSONObject("3").getString("episodeId"))
+    }
+
+    @Test fun clearDropsEverythingOlder() {
+        library.putProgress(UserLibrary.HOME, "1", progress("1", 2, at = 100))
+        library.clearProgress(UserLibrary.HOME)
+        library.sync(UserLibrary.HOME, JSONObject().put("progress", JSONObject().put("1", progress("1", 2, at = 100))))
+        assertEquals(0, library.get(UserLibrary.HOME).getJSONObject("progress").length())
+    }
+
     @Test fun favoritesMoveToFrontWithoutDuplicates() {
         library.putFavorite(alice, series("1"))
         library.putFavorite(alice, series("2"))

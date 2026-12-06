@@ -60,6 +60,7 @@ internal fun MainActivity.syncProgress(progress: WatchProgress,episodeCount: Int
 /** 删除云端观看历史（`read_history/update` 软删）。 */
 internal fun MainActivity.syncHistoryDelete(series: Series) {
     applyAccountHistoryDelete(series)
+    historySync.now()
     if(!repository.signedIn) return
     io.submit {
         val ok=repository.accountDeleteHistory(series.id)
@@ -68,6 +69,7 @@ internal fun MainActivity.syncHistoryDelete(series: Series) {
 }
 /** 清空历史时把账号侧那一半也去掉，并逐条通知云端（本机那半由 [Library.clearHistory] 处理）。 */
 internal fun MainActivity.syncHistoryClear() {
+    historySync.now()
     val removed=accountData?.history?.map { it.series.id }.orEmpty()
     if(removed.isEmpty()) return
     accountData=accountData?.copy(history=emptyList())

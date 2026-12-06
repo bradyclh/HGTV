@@ -71,6 +71,18 @@ class LibraryIndex(data: BackupData, updates: Map<String, FavoriteUpdate> = empt
         watchedIds = watchedIds - id
     }
     fun clearHistory() { historyRows = emptyList(); progressById.clear(); watchedIds = emptySet() }
+    /**
+     * 换成同步合并后的整份历史（见 [HistorySync.mergeLocal]）。
+     * 被别的装置删掉的剧，「整剧已看完」标记也一起去掉，和 [removeHistory] 一致。
+     */
+    fun replaceHistory(rows: List<BackupProgress>) {
+        val next = rows.sortedByDescending { it.updatedAt }.distinctBy { it.series.id }.take(200)
+        val kept = next.map { it.series.id }.toSet()
+        watchedIds = watchedIds - historyRows.map { it.series.id }.filter { it !in kept }.toSet()
+        historyRows = next
+        progressById.clear()
+        historyRows.forEach { progressById[it.series.id] = it }
+    }
     fun observeFavorite(id: String, count: Int, now: Long, acknowledge: Boolean): Boolean {
         if (!favorite(id)) return false
         val previous = updateRows[id]

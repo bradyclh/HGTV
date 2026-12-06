@@ -48,7 +48,7 @@ internal fun MainActivity.openDetail(series: Series,resume: Boolean=false,autopl
         // 内容已经在屏幕上（下面这一句就渲染），相关剧集丢后台去查：用户点开时多半已经就绪。
         prefetchRelated(series.id)
         val progress=library.progress(series.id)
-        val target=ResumePlayback.target(result.episodes,progress?.episodeId,progress?.position ?: 0,progress?.completed==true)
+        val target=ResumePlayback.target(result.episodes,progress?.episodeId,progress?.position ?: 0,progress?.completed==true,progress?.episodeIndex ?: -1)
         episodeIndex=target.index
         if(resume) playEpisode(target.index,target.position,autoplay=detailAutoplay) else showDetail(false)
     }, { problem -> error(body,problem) { openDetail(series,resume,detailAutoplay) } })
@@ -182,7 +182,7 @@ internal fun MainActivity.showDetail(focusEpisode: Boolean, focusTarget: View?=n
     // 用户要求统一成一个词）。续播目标仍然照算——`ResumePlayback.target` 处理了
     // 「上一集看完 → 从下一集开头」「看到一半 → 回到那一集的那个位置」两种情况，
     // 文案与动作因此仍然同源，只是不再把集数写在按钮上。
-    val target=ResumePlayback.target(data.episodes,progress?.episodeId,progress?.position ?: 0,progress?.completed==true)
+    val target=ResumePlayback.target(data.episodes,progress?.episodeId,progress?.position ?: 0,progress?.completed==true,progress?.episodeIndex ?: -1)
     // 这一行的三个按钮同档同高（56dp），不再出现「主按钮 56、旁边两个 48」的高低差；
     // 强调色仍然只给主操作，尺寸与语义分开管。
     // 播放按钮不再用 PRIMARY（常亮的亮面板）：简介页这一行是四个平级入口，
@@ -279,8 +279,8 @@ internal fun MainActivity.showDetail(focusEpisode: Boolean, focusTarget: View?=n
         // 第一页第一行按上时网格没有上一页可翻，EpisodeGrid.turn() 返回 false 把按键交回焦点系统，
         // 焦点因此仍然能回到上面的「继续观看 / 收藏 / 完整简介」这一行（详情页不留页头，上面只有这一行）。
         val episodes=EpisodeGrid(this,data.episodes.size,episodeIndex,
-            watchedBefore(data.episodes,progress?.episodeId,progress?.completed==true,library.watched(data.series.id)),player=false,
-            { index -> playEpisode(index,if(progress?.episodeId==data.episodes[index] && !progress.completed) progress.position else 0) })
+            watchedBefore(data.episodes,progress?.episodeId,progress?.completed==true,library.watched(data.series.id),progress?.episodeIndex ?: -1),player=false,
+            { index -> playEpisode(index,if(progress!=null && ResumePlayback.episodeAt(data.episodes,progress.episodeId,progress.episodeIndex)==index && !progress.completed) progress.position else 0) })
         // 简介页的选集不套背板：它就是页面里的一块内容，底板会读成「一个可以按进去的大盒子」。
         // 播放界面里同一份网格仍然用浮层渐变（播放界面不套新拟态，见 EpisodeGrid 的注释）。
         // 选集整幅贴底，但左右要与页面内容线对齐：网格自己的横向内边距只留给播放界面
