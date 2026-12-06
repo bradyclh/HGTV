@@ -1,0 +1,9 @@
+# 紅果TV 觀看紀錄雲端同步 —— 部署步驟見 cloud/README.md
+name = "hgtv-sync"
+main = "src/worker.js"
+compatibility_date = "2026-10-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "hgtv"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"

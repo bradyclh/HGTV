@@ -31,6 +31,8 @@ class PhoneSearchServer(
     class Form(val title: String,val prompt: String,val field: String,val placeholder: String,val submit: String,val done: String,val maxLength: Int,val maxBytes: Int) {
         companion object {
             val search=Form("在電視上搜尋","輸入劇名，電視會按目前選擇的漫劇或短劇分類搜尋。","query","輸入劇名或關鍵詞","發送到電視","已發送到電視",80,4096)
+            /** 观看记录同步的配对连结（Cloudflare Worker 网址 + #t=TOKEN），手机上贴比遥控器打字快。 */
+            val syncLink=Form("連結觀看紀錄同步","貼上同步服務的配對連結（形如 https://hgtv-sync.xxx.workers.dev/#t=…），電視只用它同步觀看紀錄。","link","貼上配對連結","儲存到電視","已儲存到電視",1024,4096)
             val sessionToken=Form("填寫搜尋登入狀態","貼上 App 抓到的 x-tt-token（整段 Cookie 也可以）。電視只把它用在搜尋請求上，不連網核對、不上傳。","token","貼上 x-tt-token","儲存到電視","已儲存到電視",4096,8192)
         }
     }

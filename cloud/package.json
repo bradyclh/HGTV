@@ -1,0 +1,13 @@
+{
+  "name": "hgtv-sync",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --no-warnings test/api.test.mjs",
+    "dev": "wrangler dev --config wrangler.local.toml",
+    "deploy": "wrangler deploy --config wrangler.local.toml"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

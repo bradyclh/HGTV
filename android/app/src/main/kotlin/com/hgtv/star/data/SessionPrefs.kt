@@ -43,6 +43,17 @@ class SessionPrefs(private val prefs: SharedPreferences) {
 
     fun getLong(key: String, default: Long) = prefs.getLong(key, default)
 
+    /**
+     * 把以明文存着的值（旧版本留下的、或用 adb 直接写进文件的）就地改成加密保存。
+     * 加密不可用时保持原样——宁可留着明文，也不能把凭据洗掉。在后台线程调用（要访问 KeyStore）。
+     */
+    fun encryptInPlace(key: String) {
+        val raw = prefs.getString(key, null) ?: return
+        if (raw.isEmpty() || raw.startsWith(PREFIX)) return
+        val sealed = encrypt(raw)
+        if (sealed.startsWith(PREFIX)) prefs.edit().putString(key, sealed).commit()
+    }
+
     fun edit() = Editor(prefs.edit())
 
     inner class Editor(private val editor: SharedPreferences.Editor) {

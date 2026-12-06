@@ -64,12 +64,30 @@ class HistorySyncTest {
         assertEquals("http://192.168.1.170:8686", HistorySync.normalizeServer(" http://192.168.1.170 "))
         assertEquals("http://10.0.0.2:80", HistorySync.normalizeServer("10.0.0.2:80/"))
         assertEquals("http://mac.local:8686", HistorySync.normalizeServer("Mac.local:8686"))
-        assertNull(HistorySync.normalizeServer("8.8.8.8:8686"))
-        assertNull(HistorySync.normalizeServer("example.com"))
-        assertNull(HistorySync.normalizeServer("https://192.168.1.2"))
+        assertNull(HistorySync.normalizeServer("http://8.8.8.8:8686"))   // 明碼只給內網
+        assertNull(HistorySync.normalizeServer("http://example.com"))
+        assertEquals("https://hgtv-sync.me.workers.dev", HistorySync.normalizeServer("hgtv-sync.me.workers.dev/"))
+        assertEquals("https://h.example.com:8443", HistorySync.normalizeServer("https://h.example.com:8443"))
+        assertNull(HistorySync.normalizeServer("https://localhost"))
+        assertNull(HistorySync.normalizeServer("ftp://192.168.1.2"))
         assertNull(HistorySync.normalizeServer("192.168.1.2:8686/api"))
         assertNull(HistorySync.normalizeServer("user@192.168.1.2"))
         assertNull(HistorySync.normalizeServer(""))
+    }
+
+    @Test fun pairingLinkCarriesServerAndToken() {
+        assertEquals("https://hgtv-sync.me.workers.dev" to "ab+c", HistorySync.parseLink(" https://hgtv-sync.me.workers.dev/#t=ab%2Bc "))
+        assertEquals("http://192.168.1.170:8686" to "", HistorySync.parseLink("192.168.1.170:8686"))
+        assertNull(HistorySync.parseLink("http://8.8.8.8/#t=x"))
+    }
+
+    @Test fun incrementalRequestOnlySendsRecentChanges() {
+        val t = HistorySync.Tombstones().delete("8", 50).delete("9", 500)
+        val body = HistorySync.request(listOf(tv("1", 1, 100), tv("2", 1, 600)), t, since = 999, changedAfter = 200)
+        assertEquals(setOf("2"), body.getJSONObject("progress").keySet())
+        assertEquals(setOf("9"), body.getJSONObject("deleted").keySet())
+        assertEquals(999L, body.getLong("since"))
+        assertFalse(HistorySync.request(emptyList(), t).has("since"))
     }
 
     @Test fun postTalksToRealHttpServer() {

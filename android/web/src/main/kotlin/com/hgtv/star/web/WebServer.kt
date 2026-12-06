@@ -62,7 +62,11 @@ fun main(args: Array<String>) {
         override fun read(): String?=runCatching { codecFile.readText() }.getOrNull()
         override fun write(value: String) { runCatching { dataDir.mkdirs(); codecFile.writeText(value) } }
     })
-    val api=Api(repository,device,UserLibrary(File(dataDir,"users")),codecs)
+    val users=UserLibrary(File(dataDir,"users"))
+    // 觀看紀錄雲端同步（見 cloud/README.md）：設定了才啟用，家裡共用的那份紀錄和 Cloudflare 雙向同步。
+    val cloud=CloudSync.configure(users,dataDir,option("--cloud-link") ?: System.getenv("HGTV_CLOUD_LINK"))?.also { it.start() }
+    println(if(cloud!=null) "觀看紀錄雲端同步已啟用" else "未設定觀看紀錄雲端同步（cloud.json）：紀錄只存在這台 Mac")
+    val api=Api(repository,device,users,codecs,cloud)
     server.createContext("/api/") { exchange -> gate.run(exchange) { user -> api.handle(exchange,user) } }
     server.createContext("/video/") { exchange -> gate.run(exchange) { api.video(exchange) } }
     server.createContext("/") { exchange -> gate.run(exchange) { serveStatic(exchange) } }
@@ -96,7 +100,7 @@ private class Gate(private val auth: AccessAuth?) {
         header?.split(';')?.map { it.trim() }?.firstOrNull { it.startsWith("$name=") }?.substringAfter('=')
 }
 
-private class Api(private val repository: ContentRepository, private val device: com.hgtv.star.core.DeviceSession, private val library: UserLibrary, codecs: com.hgtv.star.core.CodecMemory? = null) {
+private class Api(private val repository: ContentRepository, private val device: com.hgtv.star.core.DeviceSession, private val library: UserLibrary, codecs: com.hgtv.star.core.CodecMemory? = null, private val cloud: CloudSync? = null) {
     /** 每一集最後一次取播放地址失敗的分類（成功取到就清掉），給 `/api/failure` 用。 */
     private val failures=java.util.concurrent.ConcurrentHashMap<String,FailureInfo>()
     private val videos=VideoSessions(repository,memory=codecs)
@@ -115,6 +119,7 @@ private class Api(private val repository: ContentRepository, private val device:
                     .put("logout",if(user!=null) "/cdn-cgi/access/logout" else JSONObject.NULL)
                     // 區域網路直接連線也有伺服器紀錄：家裡的瀏覽器與電視共用 [UserLibrary.HOME] 那一份。
                     .put("library",true)
+                    .put("cloud",if(user==null) cloud?.status ?: JSONObject.NULL else JSONObject.NULL)
                 path=="library" || path.startsWith("library/") -> libraryRoute(exchange,user ?: UserLibrary.HOME,path.removePrefix("library").trimStart('/'))
                 else -> contentRoute(path,::param,::id,::page)
             }
@@ -148,14 +153,17 @@ private class Api(private val repository: ContentRepository, private val device:
         }
         val parts=rest.split('/').filter { it.isNotEmpty() }
         fun target() = parts.getOrNull(1)?.takeIf { it.matches(idPattern) } ?: throw HttpError(400,"劇集 ID 無效")
+        // 家裡共用的紀錄有寫入：記下動到哪幾部，交給雲端同步推上去。
+        fun touched(ids: Collection<String>) { if(user==UserLibrary.HOME) cloud?.poke(ids) }
+        fun keys(o: JSONObject,name: String) = o.optJSONObject(name)?.keySet()?.toList().orEmpty()
         return when {
             parts.isEmpty() && method=="GET" -> library.get(user)
-            parts==listOf("import") && method=="POST" -> library.import(user,body())
-            parts==listOf("sync") && method=="POST" -> library.sync(user,body())
+            parts==listOf("import") && method=="POST" -> body().let { b -> library.import(user,b).also { touched(keys(b,"progress")) } }
+            parts==listOf("sync") && method=="POST" -> body().let { b -> library.sync(user,b).also { touched(keys(b,"progress")+keys(b,"deleted")) } }
             parts==listOf("settings") && method=="PUT" -> library.putSettings(user,body())
-            parts==listOf("progress") && method=="DELETE" -> library.clearProgress(user)
-            parts.firstOrNull()=="progress" && parts.size==2 && method=="PUT" -> library.putProgress(user,target(),body())
-            parts.firstOrNull()=="progress" && parts.size==2 && method=="DELETE" -> library.deleteProgress(user,target())
+            parts==listOf("progress") && method=="DELETE" -> library.clearProgress(user).also { touched(emptyList()) }
+            parts.firstOrNull()=="progress" && parts.size==2 && method=="PUT" -> library.putProgress(user,target(),body()).also { touched(listOf(target())) }
+            parts.firstOrNull()=="progress" && parts.size==2 && method=="DELETE" -> library.deleteProgress(user,target()).also { touched(listOf(target())) }
             parts.firstOrNull()=="favorites" && parts.size==2 && method=="PUT" -> library.putFavorite(user,body().put("id",target()))
             parts.firstOrNull()=="favorites" && parts.size==2 && method=="DELETE" -> library.deleteFavorite(user,target())
             else -> throw HttpError(404,"找不到介面")

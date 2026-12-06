@@ -6,7 +6,8 @@ import com.hgtv.star.core.HistorySync
 import com.hgtv.star.list.showCatalog
 
 /**
- * 电视与网页版共用观看记录：把本机历史和 Mac 上网页服务（`POST /api/library/sync`）的那份双向合并。
+ * 电视与网页版共用观看记录：把本机历史和同步服务器（`POST /api/library/sync`）的那份双向合并。
+ * 服务器可以是家里 Mac 的网页服务（区域网路），也可以是 Cloudflare Worker（`https://` + TOKEN，见仓库 `cloud/`）。
  *
  * 什么时候同步：
  * - 进应用 / 回到前台立刻同步一次；停在列表页时每分钟再拉一次（网页上刚看的会出现在首页）；
@@ -54,17 +55,22 @@ internal class HistorySyncer(private val activity: MainActivity) {
         val server = HistorySync.normalizeServer(library.syncServer) ?: return
         if (running) { again = true; return }
         running = true
-        val body = HistorySync.request(library.history(), library.tombstones(), totals)
+        val token = library.syncToken
+        // 增量：只送上次成功之后改过的（留一分钟余量），服务器也只回 rev 之后的变动。
+        val (rev, pushedAt) = library.syncCursor(server)
+        val startedAt = System.currentTimeMillis()
+        val body = HistorySync.request(library.history(), library.tombstones(), totals, since = rev,
+            changedAfter = if (pushedAt > 0) pushedAt - 60_000 else 0)
         val submitted = runCatching {
             activity.io.submit {
-                val result = runCatching { HistorySync.post(server, body) }
-                activity.main.post { finish(result) }
+                val result = runCatching { HistorySync.post(server, body, token) }
+                activity.main.post { finish(result, server, startedAt) }
             }
         }
         if (submitted.isFailure) running = false
     }
 
-    private fun finish(result: Result<org.json.JSONObject>) {
+    private fun finish(result: Result<org.json.JSONObject>, server: String, startedAt: Long) {
         running = false
         if (activity.isDestroyed) return
         val library = activity.library
@@ -72,6 +78,8 @@ internal class HistorySyncer(private val activity: MainActivity) {
             // 合并用的是「现在」的本机历史：请求在路上时又存的进度不会被盖掉。
             val merged = HistorySync.mergeLocal(library.history(), library.tombstones(), remote)
             library.applySync(merged)
+            // 送出期间服务器地址被改掉的话，这份游标不属于新地址，不存。
+            if (library.syncServer == server) library.saveSyncCursor(server, merged.rev, startedAt)
             status = "已同步 · " + java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
             if (merged.changed) refreshVisible()
         }.onFailure { problem ->

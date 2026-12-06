@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.hgtv.star.core
 
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -17,7 +19,11 @@ import java.net.URI
  *   "deleted": {"<剧集 ID>": 删除时间}, "clearedAt": 清空时间 }
  * ```
  * 合并是「按剧取较新 + 删除墓碑」：一条进度只有在比它的删除时间、清空时间都新时才留下。
- * 两端每次都交换整份状态，重送、乱序都不会出错（同一份输入合并几次结果都一样）。
+ * 重送、乱序都不会出错（同一份输入合并几次结果都一样）。
+ *
+ * 服务器有两种：家里 Mac 的网页服务（`http://` 区域网路、不验证、每次回整份），
+ * 或 Cloudflare Worker（`https://`、Bearer TOKEN、见仓库的 `cloud/`）。Worker 回应带 `rev`，
+ * 下次请求带 `since=rev` 只拿之后变动的部分，用户端也只送上次同步之后改过的记录（D1 免费方案按读写列数计）。
  */
 object HistorySync {
     const val MAX_TOMBSTONES = 2000
@@ -73,8 +79,11 @@ object HistorySync {
         BackupProgress(series, episodeId, o.optInt("episode").coerceIn(0, 100_000), (time * 1000).toLong(), (duration * 1000).toLong(), completed, at)
     }.getOrNull()
 
-    /** 合并结果：新的本机历史、合并后的墓碑、以及历史是否有变化（有变化才需要重画页面）。 */
-    data class Merged(val history: List<BackupProgress>, val tombstones: Tombstones, val changed: Boolean)
+    /**
+     * 合并结果：新的本机历史、合并后的墓碑、历史是否有变化（有变化才需要重画页面），
+     * 以及服务器给的增量游标 [rev]（0 = 服务器不支持增量，下次照样整份）。
+     */
+    data class Merged(val history: List<BackupProgress>, val tombstones: Tombstones, val changed: Boolean, val rev: Long = 0)
 
     /** 把服务端回来的整份记录并进本机历史。 */
     fun mergeLocal(local: List<BackupProgress>, localTombstones: Tombstones, remote: JSONObject, limit: Int = 200): Merged {
@@ -92,32 +101,65 @@ object HistorySync {
         }
         val kept = LibraryRules.mostRecent(records.values.filter { tombstones.keeps(it.series.id, it.updatedAt) }, limit) { it.updatedAt }
         val before = LibraryRules.mostRecent(local, limit) { it.updatedAt }
-        return Merged(kept, tombstones, kept != before)
-    }
-
-    /** 电视送给服务端的请求体：整份本机历史 + 墓碑。[totals] 是已知的总集数。 */
-    fun request(local: List<BackupProgress>, tombstones: Tombstones, totals: Map<String, Int> = emptyMap()): JSONObject {
-        val progress = JSONObject()
-        local.forEach { progress.put(it.series.id, entry(it, totals[it.series.id] ?: 0)) }
-        return tombstones.json().put("progress", progress)
+        return Merged(kept, tombstones, kept != before, remote.optLong("rev").coerceAtLeast(0))
     }
 
     /**
-     * 同步服务器地址：只接受区域网路内的 `http://主机:端口`（私有 IPv4 或 `.local`），
-     * 回传规整后的 `http://host:port`；不合格回 null。
+     * 送给服务端的请求体：本机历史 + 墓碑。[totals] 是已知的总集数。
      *
-     * 只收内网地址，是因为这条连线不加密（家里的 Mac 没有凭证）；对外网一律不送。
+     * [changedAfter] > 0 时只送那之后改过的记录与墓碑（上次同步成功的时间，调用方自己留余量）；
+     * [since] 是上次回应的 `rev`，有它服务器只回之后变动的部分。两者都是 0 就是整份交换。
+     */
+    fun request(local: List<BackupProgress>, tombstones: Tombstones, totals: Map<String, Int> = emptyMap(), since: Long = 0, changedAfter: Long = 0): JSONObject {
+        val progress = JSONObject()
+        local.filter { it.updatedAt > changedAfter }.forEach { progress.put(it.series.id, entry(it, totals[it.series.id] ?: 0)) }
+        val sent = tombstones.copy(deleted = tombstones.deleted.filterValues { it > changedAfter })
+        return sent.json().put("progress", progress).also { if (since > 0) it.put("since", since) }
+    }
+
+    /**
+     * 解析配对连结：`https://hgtv-sync.xxx.workers.dev/#t=TOKEN`（Worker 部署后的网址 + TOKEN），
+     * 或单纯的服务器地址。回传（规整后的服务器地址，TOKEN）；地址不合格回 null。
+     */
+    fun parseLink(raw: String): Pair<String, String>? {
+        val text = raw.trim()
+        val token = text.substringAfter("#t=", "").let { runCatching { java.net.URLDecoder.decode(it, "UTF-8") }.getOrDefault(it) }.trim()
+        val server = normalizeServer(text.substringBefore('#')) ?: return null
+        if (token.length > 512 || token.any { it.isISOControl() || it.isWhitespace() }) return null
+        return server to token
+    }
+
+    /**
+     * 同步服务器地址，回传规整后的 `http(s)://host:port`；不合格回 null。
+     *
+     * - `https://`：Cloudflare Worker 之类的公开服务（要搭配 TOKEN）；
+     * - `http://`：只接受区域网路内的地址（私有 IPv4 或 `.local`，默认端口 8686），
+     *   因为这条连线不加密（家里的 Mac 没有凭证）；对外网一律不送明文。
+     * 没写协议时：像内网地址就当 `http://`，否则当 `https://`。
      */
     fun normalizeServer(raw: String): String? = runCatching {
-        val text = raw.trim().removeSuffix("/").let { if (it.contains("://")) it else "http://$it" }
+        val trimmed = raw.trim().removeSuffix("/")
+        val text = if (trimmed.contains("://")) trimmed else if (privateHost(trimmed.substringBefore(':').lowercase())) "http://$trimmed" else "https://$trimmed"
         val uri = URI(text)
         val host = uri.host?.lowercase() ?: return null
-        if (uri.scheme != "http" || uri.userInfo != null || (uri.path ?: "").isNotEmpty() || uri.query != null) return null
-        if (!privateHost(host)) return null
-        val port = if (uri.port == -1) 8686 else uri.port
-        if (port !in 1..65535) return null
-        "http://$host:$port"
+        if (uri.userInfo != null || (uri.path ?: "").isNotEmpty() || uri.query != null || uri.fragment != null) return null
+        when (uri.scheme) {
+            "http" -> {
+                if (!privateHost(host)) return null
+                val port = if (uri.port == -1) 8686 else uri.port
+                if (port !in 1..65535) return null
+                "http://$host:$port"
+            }
+            "https" -> {
+                if (!host.contains('.') || host == "localhost" || !host.matches(Regex("[a-z0-9.-]+"))) return null
+                if (uri.port == -1 || uri.port == 443) "https://$host" else if (uri.port in 1..65535) "https://$host:${uri.port}" else null
+            }
+            else -> null
+        }
     }.getOrNull()
+
+    /** 是不是 Cloudflare 这类要 TOKEN 的公开服务器（`https://`）。 */
+    fun isCloud(server: String) = server.startsWith("https://")
 
     private fun privateHost(host: String): Boolean {
         if (host.endsWith(".local") && host.length > 6) return host.matches(Regex("[a-z0-9.-]+"))
@@ -126,13 +168,30 @@ object HistorySync {
         return parts[0] == 10 || (parts[0] == 172 && parts[1] in 16..31) || (parts[0] == 192 && parts[1] == 168)
     }
 
+    private val https by lazy {
+        okhttp3.OkHttpClient.Builder().connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS).callTimeout(30, java.util.concurrent.TimeUnit.SECONDS).build()
+    }
+
     /**
-     * 对 [server]（[normalizeServer] 的产物）发 `POST /api/library/sync`，回传服务端的整份记录。
+     * 对 [server]（[normalizeServer] 的产物）发 `POST /api/library/sync`，回传服务端的记录。
      *
-     * 直接用 Socket 写 HTTP/1.1：应用的网络安全配置只对平台的 CDN 放行明文，
+     * `https://` 走 OkHttp 并带 `Authorization: Bearer [token]`。
+     * 区域网路的 `http://` 直接用 Socket 写 HTTP/1.1：应用的网络安全配置只对平台的 CDN 放行明文，
      * 区域网路的地址又是用户自己填的、编译时不知道，没法写进配置。这里只连内网地址（见 [normalizeServer]）。
      */
-    fun post(server: String, body: JSONObject, timeoutMs: Int = 8000): JSONObject {
+    fun post(server: String, body: JSONObject, token: String = "", timeoutMs: Int = 8000): JSONObject {
+        if (isCloud(server)) {
+            val request = okhttp3.Request.Builder().url("$server/api/library/sync")
+                .header("Authorization", "Bearer $token")
+                .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+            https.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                if (response.code != 200) error(runCatching { JSONObject(text).optString("error") }.getOrNull()?.ifBlank { null } ?: "同步伺服器回應 ${response.code}")
+                return JSONObject(text)
+            }
+        }
         val uri = URI(server)
         val payload = body.toString().toByteArray(Charsets.UTF_8)
         Socket().use { socket ->

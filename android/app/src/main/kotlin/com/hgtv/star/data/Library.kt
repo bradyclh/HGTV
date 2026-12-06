@@ -62,6 +62,8 @@ class Library(context: Context) {
                 val retired = synchronized(retiredWrites) { retiredWrites.toList() }
                 retired.forEach { check(it.awaitClosed(30, TimeUnit.SECONDS)) { "上次觀看紀錄仍在儲存，請稍後重試" } }
                 synchronized(retiredWrites) { retiredWrites.removeAll(retired.toSet()) }
+                // 同步 TOKEN 若是明文（用 adb 直接写进文件的），趁后台载入时改成加密保存。
+                runCatching { sessionPrefs.encryptInPlace("sync-token") }
                 val values = prefs.all
                 val loaded = LibraryDisk.decode(values)
                 val now = System.currentTimeMillis()
@@ -178,6 +180,21 @@ class Library(context: Context) {
     var syncServer: String
         get() = sessionPrefs.getString("sync-server", "").orEmpty()
         set(value) { sessionPrefs.edit().putString("sync-server", value.trim()).apply() }
+    /** Cloudflare 同步服务的 TOKEN（`https://` 服务器才用）：与其他凭据一样加密存在 session 文件，不进备份。 */
+    var syncToken: String
+        get() = sessionPrefs.getString("sync-token", "").orEmpty()
+        set(value) { sessionPrefs.edit().putString("sync-token", value.trim()).apply() }
+    /**
+     * 增量同步的进度：对哪台服务器、它上次给的 `rev`、上次成功送出的时间。
+     * 换了服务器就作废（从头整份交换一次）。
+     */
+    fun syncCursor(server: String): Pair<Long, Long> = runCatching {
+        val o = org.json.JSONObject(sessionPrefs.getString("sync-cursor", "{}") ?: "{}")
+        if (o.optString("server") == server) o.optLong("rev") to o.optLong("pushedAt") else 0L to 0L
+    }.getOrDefault(0L to 0L)
+    fun saveSyncCursor(server: String, rev: Long, pushedAt: Long) {
+        sessionPrefs.edit().putString("sync-cursor", org.json.JSONObject().put("server", server).put("rev", rev).put("pushedAt", pushedAt).toString()).apply()
+    }
     fun observeFavorite(id: String, count: Int, now: Long, acknowledge: Boolean = false) {
         if (state().observeFavorite(id, count, now, acknowledge)) persist("favoriteUpdates")
     }

@@ -300,35 +300,64 @@ class TvTools(private val activity: Activity) {
         open(next,anchor)
     }
     /**
-     * 观看记录同步：填 Mac 上网页服务的区域网路地址（`192.168.1.170:8686`），电视与网页共用一份观看记录。
+     * 观看记录同步：填同步服务器——家里 Mac 的网页服务（`192.168.1.170:8686`），
+     * 或 Cloudflare Worker 的配对连结（`https://…workers.dev/#t=TOKEN`，手机贴上最快）。
      *
-     * 只收内网地址（规则见 [HistorySync.normalizeServer]）；[status] 是最近一次同步的结果。
+     * 地址规则见 [HistorySync.normalizeServer]；[status] 是最近一次同步的结果。
      */
-    fun historySync(anchor: View?,current: String,status: String,save: (String)->Unit,clear: ()->Unit) {
+    fun historySync(anchor: View?,current: String,status: String,save: (String,String)->Unit,clear: ()->Unit) {
         val next=TvDialog(activity,"觀看紀錄同步")
-        next.message("和 Mac 上的網頁版共用同一份觀看紀錄：電視看到哪，網頁就從哪接著看，反之亦然；刪除與清空也會同步。\n\n" +
-            "填 Mac 網頁服務的區域網路位址（Mac 上執行 tools/web.sh --host 0.0.0.0 時顯示的那個），例如 192.168.1.170:8686。\n\n" +
-            "目前：${if(current.isBlank()) "未設定" else "$current · $status"}")
-        val input=sessionIdField("例如 192.168.1.170:8686").apply {
-            setText(current.removePrefix("http://"))
+        next.message("和網頁版共用同一份觀看紀錄：電視看到哪，網頁就從哪接著看，反之亦然；刪除與清空也會同步。\n\n" +
+            "· 雲端（建議）：在 Mac 上部署 Cloudflare 同步服務後，按「手機貼上」把配對連結貼過來；Mac 關機也照樣同步。\n" +
+            "· 區域網路：填 Mac 網頁服務的位址，例如 192.168.1.170:8686。\n\n" +
+            "目前：${if(current.isBlank()) "未設定" else "${current.removePrefix("http://").removePrefix("https://")} · $status"}")
+        val input=sessionIdField("192.168.1.170:8686 或配對連結").apply {
+            if(current.startsWith("http://")) setText(current.removePrefix("http://"))
             inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             ellipsize=null
         }
         next.content.addView(input,LinearLayout.LayoutParams(-1,dp(SESSION_FIELD_HEIGHT+2*TvStyle.SOFT_BAND))
             .apply { topMargin=dp(TvStyle.GAP_BLOCK) })
-        val cancel=next.button("取消") {}
-        val buttons=mutableListOf(cancel)
+        fun accept(raw: String): Boolean {
+            val (server,token)=com.hgtv.star.core.HistorySync.parseLink(raw) ?: return false
+            if(com.hgtv.star.core.HistorySync.isCloud(server) && token.isEmpty()) return false
+            save(server,token); return true
+        }
+        val buttons=mutableListOf(next.button("取消") {})
         if(current.isNotBlank()) buttons+=next.button("停止同步") { clear() }
+        buttons+=next.button("手機貼上") {
+            phoneText(anchor,"觀看紀錄同步",com.hgtv.star.core.PhoneSearchServer.Form.syncLink,
+                "手機掃描 QR 碼後用瀏覽器開啟，貼上同步服務的配對連結。\n需連線同一區域網路；關閉視窗即失效，最長 5 分鐘。") { link ->
+                if(!accept(link)) info("觀看紀錄同步","配對連結無效：要是 https://…/#t=TOKEN，或區域網路位址。",anchor)
+            }
+        }
         val submit=next.button("儲存並同步",keepOpen=true) {
-            val value=com.hgtv.star.core.HistorySync.normalizeServer(input.text.toString())
-            if(value==null) { input.error="請填區域網路位址，例如 192.168.1.170:8686"; return@button }
+            if(!accept(input.text.toString())) { input.error="請填區域網路位址（例如 192.168.1.170:8686）或配對連結"; return@button }
             next.dismiss()
-            save(value)
         }
         buttons+=submit
         input.nextFocusDownId=submit.id
         buttons.forEach { it.nextFocusUpId=input.id }
         open(next,anchor)
+    }
+    /** 手机填一段文字（与「手机填写搜索登录态」同一套一次性局域网表单），用于同步配对连结。 */
+    private fun phoneText(anchor: View?,title: String,form: com.hgtv.star.core.PhoneSearchServer.Form,prompt: String,save: (String)->Unit) {
+        val address=lanAddress()
+        if(address==null) { info(title,"請讓電視和手機連線同一區域網路（Wi-Fi 或有線網路）後重試。",anchor); return }
+        val next=TvDialog(activity,form.title)
+        next.button("關閉")
+        val status=label("正在產生QR 碼…"); next.content.addView(status)
+        open(next,anchor)
+        worker.execute {
+            try {
+                val session=PhoneSearchServer(address,{ text -> main.post { if(dialog===next) { next.dismiss(); save(text) } } },{ main.post { if(dialog===next) { next.content.removeAllViews(); next.content.addView(label("QR 碼已過期，請關閉後重新開啟。")) } } },form=form)
+                main.post {
+                    if(dialog!==next) { session.close(); return@post }
+                    phone=session; next.content.removeAllViews()
+                    scanBody(prompt,session.url,next.content)
+                }
+            } catch(_: Exception) { main.post { if(dialog===next) status.text="無法開啟手機填寫，請檢查網路後重試。" } }
+        }
     }
     /** 手填 sessionid 的输入框：外观与搜索页那一条一致（凹陷槽 + 胶囊圆角 + 焦点加深）。 */
     private fun sessionIdField(hintText: String="在此貼上 sessionid，或整段 Cookie"): EditText {

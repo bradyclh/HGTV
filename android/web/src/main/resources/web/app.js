@@ -312,7 +312,7 @@ async function libraryPage() {
       ${history.length ? `<div class="grid">${history.map((h) => card(h.series, { href: `#/play/${h.series.id}/${h.episode + 1}`, sub: `第 ${h.episode + 1} 集 · ${fmtTime(h.time)}`, progress: h.duration ? h.time / h.duration : null })).join('')}</div>` : '<div class="empty">還沒有觀看紀錄</div>'}</section>
     <section class="section"><div class="section-head"><h2>我的收藏</h2></div>
       ${favorites.length ? `<div class="grid">${favorites.map((s) => card(s)).join('')}</div>` : '<div class="empty">還沒有收藏，在劇集頁按「收藏」加入</div>'}</section>
-    <p class="hint">${store.user?.email ? `收藏與觀看紀錄已同步到 ${esc(store.user.email)}，換裝置登入同一個帳號也看得到。` : store.user ? '觀看紀錄與家裡的電視、其他瀏覽器共用（存在這台 Mac 上）。' : '收藏與觀看紀錄只存在這個瀏覽器。'}</p>`;
+    <p class="hint">${store.user?.email ? `收藏與觀看紀錄已同步到 ${esc(store.user.email)}，換裝置登入同一個帳號也看得到。` : store.user ? (store.user.cloud ? `觀看紀錄與電視、其他瀏覽器共用，並同步到 Cloudflare${store.user.cloud.ok ? '' : `（上次同步失敗：${esc(store.user.cloud.message || '')}）`}。` : '觀看紀錄與家裡的電視、其他瀏覽器共用（存在這台 Mac 上）。') : '收藏與觀看紀錄只存在這個瀏覽器。'}</p>`;
   $('#clear')?.addEventListener('click', () => { if (confirm('清除所有觀看紀錄？')) { store.clearHistory(); libraryPage(); } });
 }
 
