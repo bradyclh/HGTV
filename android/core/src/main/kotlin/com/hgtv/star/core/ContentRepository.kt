@@ -155,6 +155,12 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
     private val catalogSeen=linkedMapOf<String,MutableSet<String>>()
     /** 第 1 页由官网提供结果的搜索（键同 [catalogKey]）：后面几页也走官网，不再回头找 App 的翻页游标。 */
     private val websiteSearchKeys=linkedSetOf<String>()
+    /**
+     * 第 1 页由提示词接口顶替的搜索（键同 [catalogKey]，见 [suggestSearch]）：
+     * [words] 是第一轮里还没展开的查询词；[catalogShift] 是第二轮占掉的页数，片库目录的页码要减掉它。
+     */
+    private class SuggestSearch(val words: List<String>) { @Volatile var catalogShift=0 }
+    private val suggestSearches=linkedMapOf<String,SuggestSearch>()
     private fun catalogKey(types: List<ContentType>,keyword: String)="${types.joinToString("+") { it.storedValue }}:$keyword"
     /**
      * App 搜索接口还能不能用：空响应体说明平台对匿名设备已经不给数据了（实测所有线路、多组设备参数都一样）。
@@ -653,6 +659,9 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
     private fun search(keyword: String, page: Int, types: List<ContentType>): CatalogPage {
         require(keyword.isNotBlank() && keyword.length<=80 && page in 1..100 && types.isNotEmpty())
         val key=catalogKey(types,keyword)
+        // 第 1 页总是重新挑来源；第 2 页起，第 1 页用的是提示词接口就一直沿用它。
+        val suggested=synchronized(suggestSearches) { if(page==1) { suggestSearches.remove(key); null } else suggestSearches[key] }
+        if(suggested!=null) return suggestSearchNext(keyword,page,types,suggested)
         val viaWebsite=page>1 && synchronized(websiteSearchKeys) { key in websiteSearchKeys }
         // 第 1 页总会试一次（平台恢复时能自动接回来）；后面几页在确认接口已关掉之后就不再空跑。
         if(!viaWebsite && (page==1 || appSearchAlive!=false)) {
@@ -686,8 +695,70 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
         }
         return try { websiteApiSearch(keyword,page,types) } catch(api: IOException) {
             try { if(page==1) websiteSearch(keyword,types) else catalogSearch(keyword,page,types) }
-            catch(fallback: IOException) { fallback.addSuppressed(api); throw fallback }
+            catch(fallback: IOException) {
+                fallback.addSuppressed(api)
+                if(page>1) throw fallback
+                // 官网搜索接口可能整个拒绝我们（实测 HTTP 444）：最后用提示词接口顶替，它也不通才报错。
+                try { suggestSearch(keyword,types) } catch(suggest: Exception) { fallback.addSuppressed(suggest); throw fallback }
+            }
         }
+    }
+    /**
+     * 用提示词接口顶替搜索的第 1 页（第一轮）：一次最多 20 条，其中带 `video_data` 的就是剧集，
+     * 其余查询词留给第 2 页展开（见 [suggestSearchNext]）。
+     *
+     * 第一轮一部剧都没有时当场展开第二轮：第 1 页空着界面会直接显示「没有找到」。
+     */
+    private fun suggestSearch(keyword: String,types: List<ContentType>): CatalogPage {
+        val rows=suggestions(keyword,20)
+        val key=catalogKey(types,keyword)
+        val state=SuggestSearch(rows.filter { it.series==null && it.name!=keyword.trim() }.map { it.name }.take(SUGGEST_EXPAND_WORDS))
+        synchronized(catalogSeen) {
+            catalogSeen.remove(key)
+            if(catalogSeen.size>=20) catalogSeen.keys.firstOrNull()?.let(catalogSeen::remove)
+            catalogSeen[key]=mutableSetOf()
+        }
+        var items=unseen(key,rows.mapNotNull { it.series })
+        if(items.isEmpty()) items=unseen(key,expandSuggestions(state.words))
+        synchronized(suggestSearches) {
+            suggestSearches[key]=state
+            while(suggestSearches.size>20) suggestSearches.remove(suggestSearches.keys.first())
+        }
+        return CatalogPage(items,items.isNotEmpty())
+    }
+    /** 提示词搜索的后续页：第 2 页是第二轮（没有新剧就直接接片库目录），再往后扫片库目录。 */
+    private fun suggestSearchNext(keyword: String,page: Int,types: List<ContentType>,state: SuggestSearch): CatalogPage {
+        if(page==2) {
+            state.catalogShift=0
+            val items=unseen(catalogKey(types,keyword),expandSuggestions(state.words))
+            if(items.isNotEmpty()) { state.catalogShift=1; return CatalogPage(items,true) }
+        }
+        return catalogSearch(keyword,page-state.catalogShift,types)
+    }
+    /** 第二轮：把第一轮的查询词各问一次提示词接口，按查询词的顺序合并剧集；单个词失败只少那几部。 */
+    private fun expandSuggestions(words: List<String>): List<Series> {
+        if(words.isEmpty()) return emptyList()
+        val scope=RequestScope.current()
+        val pool=java.util.concurrent.Executors.newFixedThreadPool(minOf(3,words.size)) { task ->
+            Thread(task,"hgtv-suggest").apply { isDaemon=true }
+        }
+        val items=try {
+            words.map { word ->
+                pool.submit(java.util.concurrent.Callable {
+                    RequestScope.withScope(scope) { runCatching { suggestions(word,20) }.getOrDefault(emptyList()) }
+                })
+            }.flatMap { it.get() }.mapNotNull { it.series }
+        } catch(problem: java.util.concurrent.ExecutionException) {
+            throw problem.cause as? IOException ?: IOException("搜尋請求失敗",problem)
+        } finally { pool.shutdownNow() }
+        // 中途取消时上面拿到的是残缺结果：这里抛出去，不让它们被记成「已发过」。
+        RequestScope.withScope(scope) { }
+        return items
+    }
+    /** 只留下这次搜索还没给过界面的剧集，并记进 [catalogSeen]。 */
+    private fun unseen(key: String,items: List<Series>): List<Series> = synchronized(catalogSeen) {
+        val seen=catalogSeen.getOrPut(key) { mutableSetOf() }
+        valid(items).filter { seen.add(it.id) }
     }
     /**
      * 官网搜索接口（搜索页前端自己调的那一条）：
@@ -1697,6 +1768,8 @@ class ContentRepository(val http: OkHttpClient = OkHttpClient.Builder().connectT
         private const val MAX_DANMAKU=3000
         /** 搜索第 2 页起每次往后扫几页片库目录（一页 24 部）。 */
         private const val SEARCH_SCAN_PAGES=3
+        /** 提示词搜索第二轮最多展开几个查询词（见 [ContentRepository.expandSuggestions]）。 */
+        private const val SUGGEST_EXPAND_WORDS=6
         /** 片库目录最多翻到第几页。 */
         private const val MAX_CATALOG_PAGE=100
         /** 窗口之间的最小间隔，避开平台的弹幕频控。 */

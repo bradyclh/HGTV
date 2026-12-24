@@ -14,7 +14,8 @@ package com.hgtv.star.core
  *
  * 1. [base]：剥掉剧名尾部的季号，得到「基名」——
  *    `聚宝仙盆之杂灵根才是真BOSS第十三季` → `聚宝仙盆之杂灵根才是真BOSS`；
- * 2. [season]：取出季号，`第一季` / `第1季` / `S1` / `Season 1` 都算 1，没有季号算 1（第 1 季）。
+ * 2. [season]：取出季号，`第一季` / `第1季` / `S1` / `Season 1` 都算 1，没有季号算 1（第 1 季）；
+ *    剧名末尾直接写数字的也认（`吾儿勤勉，为父先行五境4` → 4，见 [BARE_SUFFIX]）。
  *
  * 筛选同系列时用 [normalize] 把候选剧名同样剥掉季号再比对，避免把
  * `咱家剑宗团宠小师妹第五季` 当成 `一梦青玄，团宠小师妹一剑毁天灭地` 的兄弟。
@@ -37,6 +38,16 @@ object SeriesSeasons {
             "|(?i:season)\\s*([0-9]{1,2})" +
             "|(?i:s)\\s*([0-9]{1,2}))\\s*$"
     )
+
+    /**
+     * 剧名末尾直接跟数字的写法：`蜜梨传3` / `觉醒伪神：神明弃我我自为神10`。
+     *
+     * 平台上这种写法很常见（抽样 400 部有 30 部，都是季号），但数字也可能是剧名本身，因此收紧：
+     * 只认 1–[BARE_MAX]，数字前面必须是汉字或收尾标点（`重生1988`、`NO.1` 不算），
+     * 而且不能是「第 / 号 / 男 / 女」（`天下第1`、`代号9`、`女2` 不算）。
+     */
+    private val BARE_SUFFIX = Regex("(?<=[\\p{IsHan}！？!?）)》”])(?<![第号男女])\\s*([0-9]{1,2})\\s*$")
+    private const val BARE_MAX = 20
 
     /** 中文数字 → 整数：支持「十三」「二十三」「十」「二十」。解析不了返回 null。 */
     internal fun chineseNumber(value: String): Int? {
@@ -63,10 +74,18 @@ object SeriesSeasons {
 
     fun parse(title: String): Parsed {
         val clean = title.trim()
-        val hit = SUFFIX.find(clean) ?: return Parsed(clean, 1, false)
+        val hit = SUFFIX.find(clean) ?: return parseBare(clean)
         val raw = hit.groupValues.drop(1).firstOrNull { it.isNotEmpty() } ?: return Parsed(clean, 1, false)
         val number = chineseNumber(raw) ?: return Parsed(clean, 1, false)
         if (number <= 0 || number > 99) return Parsed(clean, 1, false)
+        return Parsed(clean.substring(0, hit.range.first).trim(), number, true)
+    }
+
+    /** [SUFFIX] 没命中时，再看是不是「剧名 + 数字」。 */
+    private fun parseBare(clean: String): Parsed {
+        val hit = BARE_SUFFIX.find(clean) ?: return Parsed(clean, 1, false)
+        val number = hit.groupValues[1].toInt()
+        if (number !in 1..BARE_MAX) return Parsed(clean, 1, false)
         return Parsed(clean.substring(0, hit.range.first).trim(), number, true)
     }
 
